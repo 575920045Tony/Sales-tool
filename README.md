@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.4 | 2026-11-29 | Gender-based person name colors |
 | v1.0.3 | 2026-11-29 | Auto-close drawer after adding a person |
 | v1.0.2 | 2026-11-29 | Rename department option to Sales Dept |
 | v1.0.1 | 2026-11-29 | Add auto-backup script, verify full push flow |
