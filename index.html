@@ -167,10 +167,14 @@ td .link-name.female:hover{color:var(--female-dark)}
 .editable-cell{cursor:pointer}
 .editable-cell:hover{background:#fffbeb;box-shadow:inset 0 -1px 0 #fbbf24}
 /* 表头拖动排序 / 列筛选 */
-th.col-drag{cursor:grab;user-select:none}
-th.col-drag.dragging{opacity:.45}
-th.col-drag.drop-before{box-shadow:inset 3px 0 0 #2563eb}
-th.col-drag.drop-after{box-shadow:inset -3px 0 0 #2563eb}
+th.col-filter-th{cursor:pointer;user-select:none}
+th.col-filter-th:hover{color:var(--primary)}
+th.col-filter-th .col-handle{cursor:grab;color:#94a3b8;margin-left:4px;padding:0 2px;font-size:11px;letter-spacing:1px}
+th.col-filter-th .col-handle:hover{color:#2563eb}
+th.col-sortable.dragging{opacity:.45}
+th.col-sortable.drop-before{box-shadow:inset 3px 0 0 #2563eb}
+th.col-sortable.drop-after{box-shadow:inset -3px 0 0 #2563eb}
+.table-wrap.panning,.table-wrap.panning *{cursor:grabbing!important;user-select:none}
 th .col-filter{margin-left:5px;border:0;background:transparent;color:#64748b;cursor:pointer;font-size:11px;padding:1px 3px;border-radius:4px}
 th .col-filter:hover{background:#e2e8f0;color:#2563eb}
 th.filtered .col-filter{color:#dc2626;font-weight:700}
@@ -179,6 +183,7 @@ th .sort-mark{color:#2563eb;margin-left:3px;font-size:11px}
 .col-pop-title{font-weight:700;color:#475569;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid #eef2f7}
 th.people-filter{cursor:pointer;user-select:none}
 th.people-filter:hover{color:var(--primary);background:var(--primary-soft)}
+.th-hint{display:block;font-weight:400;font-size:10px;color:#94a3b8;line-height:1.2}
 .col-pop label{display:flex;gap:7px;align-items:center;padding:4px 2px;cursor:pointer;white-space:nowrap}
 .col-pop label:hover{background:#f8fafc}
 .col-pop .col-acts{display:flex;gap:6px;margin-top:7px;padding-top:7px;border-top:1px solid #eef2f7;flex-wrap:wrap}
@@ -661,6 +666,7 @@ function normalize(d){
     s.status=SAMPLE_STATUS_MAP[s.status]||s.status||"已申请"; s.note=s.note||""; s.attachment=s.attachment||null;
   });
   d.meta.quoteCols=d.meta.quoteCols||[]; d.meta.sampleCols=d.meta.sampleCols||[]; d.meta.followupCols=d.meta.followupCols||[];
+  d.meta.peopleCols=d.meta.peopleCols||[]; d.meta.todoCols=d.meta.todoCols||[];
   d.followups=Array.isArray(d.followups)?d.followups:[];
   d.todos=Array.isArray(d.todos)?d.todos:[];
   d.followups.forEach(f=>{
@@ -831,9 +837,21 @@ function renderPeople(){
   const hasFilter=Object.keys(ui.filter).length>0||!!ui.sort;
   $("#peopleCount").textContent="共 "+all.length+" 人"+((kw||hasFilter)?"（筛出 "+list.length+" 人）":"");
   if(!list.length){ $("#peopleTableWrap").innerHTML='<div class="empty">'+(all.length?"没有匹配的人员":"还没有人员档案，点击右上角「新增人员」开始")+"</div>"; return; }
-  $("#peopleTableWrap").innerHTML='<table><thead><tr><th>姓名</th><th>性别</th><th class="people-filter" data-kind="people" data-col="dept" title="点击筛选部门">部门<span class="sort-mark">'+pm("dept")+"</span>"+pf("dept")+' ▾</th><th class="people-filter" data-kind="people" data-col="position" title="点击筛选职位">职位<span class="sort-mark">'+pm("position")+"</span>"+pf("position")+' ▾</th><th>籍贯</th><th>电话</th><th>邮箱</th><th>生日</th><th>现住址</th><th>配偶</th><th>操作</th></tr></thead><tbody>'+
-    list.map(p=>'<tr><td><button class="link-name'+(p.gender==="女"?" female":"")+'" data-person-id="'+esc(p.id)+'">'+esc(p.name)+"</button></td><td>"+esc(p.gender)+"</td><td>"+esc(p.dept||"—")+"</td><td>"+esc(p.position||"—")+"</td><td>"+esc(p.hometown)+"</td><td>"+esc(p.phone)+"</td><td>"+esc(p.email)+"</td><td>"+esc(p.birthday)+"</td><td>"+esc(trunc(p.address,18))+"</td><td>"+esc(p.spouse)+"</td><td>"+
-    '<button class="btn-icon" data-edit-person="'+esc(p.id)+'" title="编辑">✎</button><button class="btn-icon" data-del-person="'+esc(p.id)+'" title="删除">🗑</button></td></tr>').join("")+"</tbody></table>";
+  const order=bizOrder("people"),by={}; BIZ_COLS.people.forEach(c=>{ by[c.k]=c; });
+  const cell=(c,p)=>{
+    const v=c.v(p);
+    if(c.k==="name") return '<button class="link-name'+(p.gender==="女"?" female":"")+'" data-person-id="'+esc(p.id)+'">'+esc(v)+"</button>";
+    if(c.k==="address") return esc(trunc(v,18));
+    if(c.k==="dept"||c.k==="position") return esc(v||"—");
+    return esc(v);
+  };
+  const heads=order.map(k=>{
+    const c=by[k],filtered=ui.filter[k]&&ui.filter[k].size,mark=ui.sort.replace("-","")===k?(ui.sort.charAt(0)==="-"?" ↓":" ↑"):"";
+    return '<th class="col-filter-th col-sortable'+(filtered?" filtered":"")+'" data-kind="people" data-col="'+k+'" title="单击筛选 · 按住表头左右拖动查看 · 用 ⋮⋮ 拖动排序">'+esc(c.label)+'<button class="col-filter" title="筛选">▾</button><span class="sort-mark">'+mark+'</span><span class="col-handle" draggable="true" title="按住拖动调整列顺序">⋮⋮</span></th>';
+  }).join("")+'<th style="width:78px">操作</th>';
+  $("#peopleTableWrap").innerHTML='<table><thead><tr>'+heads+"</tr></thead><tbody>"+
+    list.map(p=>'<tr>'+order.map(k=>"<td>"+cell(by[k],p)+"</td>").join("")+
+    '<td><button class="btn-icon" data-edit-person="'+esc(p.id)+'" title="编辑">✎</button><button class="btn-icon" data-del-person="'+esc(p.id)+'" title="删除">🗑</button></td></tr>').join("")+"</tbody></table>";
 }
 $("#peopleSearch").addEventListener("input",renderPeople);
 $("#addPersonBtn").addEventListener("click",()=>openDrawer(null,true));
@@ -1676,8 +1694,25 @@ function projectLink(id){
 /* 表头列配置：可拖动排序、按列筛选、升降序 */
 const BIZ_COLS={
   people:[
+    {k:"name",label:"姓名",v:x=>x.name||""},
+    {k:"gender",label:"性别",v:x=>x.gender||""},
     {k:"dept",label:"部门",v:x=>x.dept||""},
-    {k:"position",label:"职位",v:x=>x.position||""}
+    {k:"position",label:"职位",v:x=>x.position||""},
+    {k:"hometown",label:"籍贯",v:x=>x.hometown||""},
+    {k:"phone",label:"电话",v:x=>x.phone||""},
+    {k:"email",label:"邮箱",v:x=>x.email||""},
+    {k:"birthday",label:"生日",v:x=>x.birthday||""},
+    {k:"address",label:"现住址",v:x=>x.address||""},
+    {k:"spouse",label:"配偶",v:x=>x.spouse||""}
+  ],
+  todo:[
+    {k:"done",label:"完成",v:x=>x.done?"已完成":"未完成"},
+    {k:"title",label:"事项",v:x=>x.title||""},
+    {k:"priority",label:"优先级",v:x=>x.priority||""},
+    {k:"person",label:"负责人",v:x=>personName(x.personId)},
+    {k:"status",label:"状态",v:x=>x.status||""},
+    {k:"dueDate",label:"截止日期",v:x=>x.dueDate||""},
+    {k:"note",label:"备注",v:x=>x.note||""}
   ],
   quote:[
     {k:"date",label:"报价日期",v:x=>x.date||"",c:x=>esc(x.date||"—")},
@@ -1717,10 +1752,11 @@ const BIZ_COLS={
     {k:"note",label:"备注",v:x=>x.note||"",c:x=>esc(trunc(x.note||"—",24)),edit:"note"}
   ]
 };
-const BIZ_DATA={people:()=>Object.values(state.people),quote:()=>state.quotes,sample:()=>state.samples,followup:()=>state.followups};
-const bizUi={people:{filter:{},sort:""},quote:{filter:{},sort:""},sample:{filter:{},sort:""},followup:{filter:{},sort:""}};
+const BIZ_DATA={people:()=>Object.values(state.people),quote:()=>state.quotes,sample:()=>state.samples,followup:()=>state.followups,todo:()=>state.todos};
+const bizUi={people:{filter:{},sort:""},quote:{filter:{},sort:""},sample:{filter:{},sort:""},followup:{filter:{},sort:""},todo:{filter:{},sort:""}};
+const BIZ_ORDER_KEY=k=>k==="quote"?"quoteCols":(k==="sample"?"sampleCols":(k==="todo"?"todoCols":(k==="people"?"peopleCols":"followupCols")));
 function bizOrder(kind){
-  const key=kind==="quote"?"quoteCols":(kind==="sample"?"sampleCols":"followupCols"),valid=BIZ_COLS[kind].map(c=>c.k);
+  const key=BIZ_ORDER_KEY(kind),valid=BIZ_COLS[kind].map(c=>c.k);
   const saved=(state.meta[key]||[]).filter(k=>valid.indexOf(k)>=0);
   valid.forEach(k=>{ if(saved.indexOf(k)<0) saved.push(k); });
   state.meta[key]=saved; return saved;
@@ -1746,7 +1782,7 @@ function renderBizTable(kind,list,wrapSel,key){
   const order=bizOrder(kind),by={},ui=bizUi[kind]; BIZ_COLS[kind].forEach(c=>{ by[c.k]=c; });
   const heads=order.map(k=>{
     const c=by[k],filtered=ui.filter[k]&&ui.filter[k].size,mark=ui.sort.replace("-","")===k?(ui.sort.charAt(0)==="-"?" ↓":" ↑"):"";
-    return '<th draggable="true" class="col-drag'+(filtered?" filtered":"")+'" data-kind="'+kind+'" data-col="'+k+'" title="单击筛选 · 按住拖动排序">'+esc(c.label)+'<span class="sort-mark">'+mark+'</span><button class="col-filter" title="筛选">▾</button></th>';
+    return '<th class="col-filter-th col-sortable'+(filtered?" filtered":"")+'" data-kind="'+kind+'" data-col="'+k+'" title="单击筛选 · 按住表头左右拖动查看 · 用 ⋮⋮ 拖动排序">'+esc(c.label)+'<button class="col-filter" title="筛选">▾</button><span class="sort-mark">'+mark+'</span><span class="col-handle" draggable="true" title="按住拖动调整列顺序">⋮⋮</span></th>';
   }).join("")+'<th style="width:78px">操作</th>';
   wrap.innerHTML='<table><thead><tr>'+heads+"</tr></thead><tbody>"+
     list.map(x=>'<tr'+(kind==="followup"?' data-followup-row="'+esc(x.id)+'"':"")+'>'+order.map(k=>{
@@ -1759,27 +1795,51 @@ function renderBizTable(kind,list,wrapSel,key){
 /* 表头拖动排序 */
 let colDrag=null,lastColDragAt=0;
 document.addEventListener("dragstart",e=>{
-  const th=e.target.closest("th.col-drag"); if(!th) return;
+  const h=e.target.closest(".col-handle"); if(!h) return;
+  const th=h.closest("th.col-sortable"); if(!th) return;
   colDrag={kind:th.dataset.kind,key:th.dataset.col};
   e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain",th.dataset.col); th.classList.add("dragging");
 });
 document.addEventListener("dragover",e=>{
-  const th=e.target.closest("th.col-drag"); if(!th||!colDrag||th.dataset.kind!==colDrag.kind) return;
+  const th=e.target.closest("th.col-sortable"); if(!th||!colDrag||th.dataset.kind!==colDrag.kind) return;
   e.preventDefault();
-  document.querySelectorAll("th.col-drag").forEach(x=>x.classList.remove("drop-before","drop-after"));
+  document.querySelectorAll("th.col-sortable").forEach(x=>x.classList.remove("drop-before","drop-after"));
   const r=th.getBoundingClientRect(); th.classList.add(e.clientX<r.left+r.width/2?"drop-before":"drop-after");
 });
 document.addEventListener("drop",e=>{
-  const th=e.target.closest("th.col-drag"); if(!th||!colDrag||th.dataset.kind!==colDrag.kind) return;
+  const th=e.target.closest("th.col-sortable"); if(!th||!colDrag||th.dataset.kind!==colDrag.kind) return;
   e.preventDefault();
   const order=bizOrder(colDrag.kind),from=order.indexOf(colDrag.key),to=order.indexOf(th.dataset.col);
   if(from>=0&&to>=0&&from!==to){
     order.splice(from,1); order.splice(to,0,colDrag.key);
-    state.meta[colDrag.kind==="quote"?"quoteCols":(colDrag.kind==="sample"?"sampleCols":"followupCols")]=order; save();
+    state.meta[BIZ_ORDER_KEY(colDrag.kind)]=order; save();
   }
   lastColDragAt=Date.now(); colDrag=null; render();
 });
-document.addEventListener("dragend",()=>{ lastColDragAt=Date.now(); colDrag=null; document.querySelectorAll("th.col-drag").forEach(x=>x.classList.remove("dragging","drop-before","drop-after")); });
+document.addEventListener("dragend",()=>{ lastColDragAt=Date.now(); colDrag=null; document.querySelectorAll("th.col-sortable").forEach(x=>x.classList.remove("dragging","drop-before","drop-after")); });
+/* 表头 / 表格区域按住左右拖动平移（表格横向溢出时） */
+let headPan=null,lastHeadPanAt=0;
+document.addEventListener("mousedown",e=>{
+  if(e.button!==0||colDrag) return;
+  if(e.target.closest(".col-handle,.col-filter,#colPop,button,input,a,.progress-slider,[data-progress-id]")) return;
+  const wrap=e.target.closest(".table-wrap"); if(!wrap) return;
+  const th=e.target.closest("th"); if(!th) return;
+  if(wrap.scrollWidth<=wrap.clientWidth+1) return;
+  headPan={wrap,th,startX:e.clientX,startSL:wrap.scrollLeft,moved:false};
+});
+window.addEventListener("mousemove",e=>{
+  if(!headPan) return;
+  const dx=e.clientX-headPan.startX;
+  if(!headPan.moved&&Math.abs(dx)>3){ headPan.moved=true; headPan.wrap.classList.add("panning"); }
+  if(!headPan.moved) return;
+  e.preventDefault();
+  headPan.wrap.scrollLeft=headPan.startSL-dx;
+});
+window.addEventListener("mouseup",()=>{
+  if(!headPan) return;
+  if(headPan.moved) lastHeadPanAt=Date.now();
+  headPan.wrap.classList.remove("panning"); headPan=null;
+});
 /* 列筛选弹层 */
 let colPopKind=null,colPopKey=null;
 function closeColPop(){ $("#colPop").style.display="none"; colPopKey=null; }
@@ -1796,9 +1856,9 @@ function openColPop(kind,k,anchor){
   colPopKind=kind; colPopKey=k;
 }
 document.addEventListener("click",e=>{
-  if(Date.now()-lastColDragAt<280) return;
-  const th=e.target.closest("th.col-drag, th.people-filter");
-  if(th){ e.stopPropagation(); openColPop(th.dataset.kind,th.dataset.col,th.querySelector(".col-filter")||th); return; }
+  if(Date.now()-lastColDragAt<280||Date.now()-lastHeadPanAt<280) return;
+  const th=e.target.closest("th.col-filter-th, th.people-filter");
+  if(th && !e.target.closest(".col-handle")){ e.stopPropagation(); openColPop(th.dataset.kind,th.dataset.col,th.querySelector(".col-filter")||th); return; }
   if(!e.target.closest("#colPop")) closeColPop();
 });
 $("#colPop").addEventListener("change",e=>{
@@ -2093,15 +2153,27 @@ function renderTodo(){
   const filter=$("#todoFilter").value;
   let list=state.todos.slice();
   if(filter==="open") list=list.filter(t=>!t.done); else if(filter==="done") list=list.filter(t=>t.done);
-  $("#todoCount").textContent=list.length+" 条";
+  list=bizFiltered("todo",list);
+  const ui=bizUi.todo,hasF=Object.keys(ui.filter).length>0||!!ui.sort;
+  $("#todoCount").textContent=list.length+" 条"+(hasF?"（筛出 "+state.todos.length+" 条中）":"");
   const wrap=$("#todoList");
-  if(!list.length){ wrap.innerHTML='<div class="empty">没有符合条件的待办，点击「新增待办」开始</div>'; return; }
-  wrap.innerHTML='<table><thead><tr><th style="width:42px">完成</th><th>事项</th><th>优先级</th><th>负责人</th><th>状态</th><th>截止日期</th><th>备注</th><th style="width:78px">操作</th></tr></thead><tbody>'+
-    list.map(t=>'<tr class="'+(t.done?"todo-done":"")+'" data-todo-row="'+esc(t.id)+'"><td><input type="checkbox" data-toggle-todo="'+esc(t.id)+'"'+(t.done?" checked":"")+' title="标记完成"></td>'+
-      '<td class="todo-title editable-cell" data-edit-field="title"><b>'+esc(t.title)+"</b></td>"+
-      '<td><span class="prio '+prioCls(t.priority)+'">'+esc(t.priority)+"</span></td><td>"+personChip(t.personId)+"</td>"+
-      '<td class="editable-cell" data-edit-field="status"><span class="status '+statusCls(t.status)+'">'+esc(t.status)+"</span></td>"+
-      "<td>"+esc(t.dueDate||"—")+"</td><td class=\"todo-note editable-cell\" data-edit-field=\"note\">"+esc(trunc(t.note||"—",26))+"</td>"+
+  if(!list.length){ wrap.innerHTML='<div class="empty">'+(state.todos.length?"没有符合条件的待办":"没有符合条件的待办，点击「新增待办」开始")+"</div>"; return; }
+  const order=bizOrder("todo"),by={}; BIZ_COLS.todo.forEach(c=>{ by[c.k]=c; });
+  const heads=order.map(k=>{
+    const c=by[k],filtered=ui.filter[k]&&ui.filter[k].size,mark=ui.sort.replace("-","")===k?(ui.sort.charAt(0)==="-"?" ↓":" ↑"):"";
+    return '<th class="col-filter-th col-sortable'+(filtered?" filtered":"")+'" data-kind="todo" data-col="'+k+'" title="单击筛选 · 按住表头左右拖动查看 · 用 ⋮⋮ 拖动排序">'+esc(c.label)+'<button class="col-filter" title="筛选">▾</button><span class="sort-mark">'+mark+'</span><span class="col-handle" draggable="true" title="按住拖动调整列顺序">⋮⋮</span></th>';
+  }).join("")+'<th style="width:78px">操作</th>';
+  const cell=(k,t)=>{
+    if(k==="done") return '<input type="checkbox" data-toggle-todo="'+esc(t.id)+'"'+(t.done?" checked":"")+' title="标记完成">';
+    if(k==="title") return '<span class="todo-title editable-cell" data-edit-field="title"><b>'+esc(t.title)+"</b></span>";
+    if(k==="priority") return '<span class="prio '+prioCls(t.priority)+'">'+esc(t.priority)+"</span>";
+    if(k==="person") return personChip(t.personId);
+    if(k==="status") return '<span class="editable-cell" data-edit-field="status"><span class="status '+statusCls(t.status)+'">'+esc(t.status)+"</span></span>";
+    if(k==="note") return '<span class="todo-note editable-cell" data-edit-field="note">'+esc(trunc(t.note||"—",26))+"</span>";
+    return esc(t.dueDate||"—");
+  };
+  wrap.innerHTML='<table><thead><tr>'+heads+"</tr></thead><tbody>"+
+    list.map(t=>'<tr class="'+(t.done?"todo-done":"")+'" data-todo-row="'+esc(t.id)+'">'+order.map(k=>"<td>"+cell(k,t)+"</td>").join("")+
       '<td><button class="btn-icon" data-edit-todo="'+esc(t.id)+'" title="编辑">✎</button><button class="btn-icon" data-del-todo="'+esc(t.id)+'" title="删除">🗑</button></td></tr>').join("")+"</tbody></table>";
 }
 function editTodoField(id,field){
@@ -2347,7 +2419,7 @@ $("#peopleExcelFile").addEventListener("change",e=>{
 function clearAll(){
   openChoice("清空全部数据","将删除浏览器中保存的全部组织、项目和人员数据（不可撤销）。建议先导出 JSON 备份。确定清空？",[
     {label:"取消"},{label:"确认清空",cls:"btn-danger",onClick:()=>{
-      state={meta:{version:2,updatedAt:new Date().toISOString(),idCounter:0,lastBackupAt:null,tabOrder:(state.meta.tabOrder||DEFAULT_TAB_ORDER).slice(),quoteCols:[],sampleCols:[],followupCols:[]},org:{rootId:"",nodes:{}},people:{},projects:{},quotes:[],samples:[],followups:[],todos:[]};
+      state={meta:{version:2,updatedAt:new Date().toISOString(),idCounter:0,lastBackupAt:null,tabOrder:(state.meta.tabOrder||DEFAULT_TAB_ORDER).slice(),quoteCols:[],sampleCols:[],followupCols:[],peopleCols:[],todoCols:[]},org:{rootId:"",nodes:{}},people:{},projects:{},quotes:[],samples:[],followups:[],todos:[]};
       localStorage.removeItem(STORE_KEY); idbClear().catch(()=>{}); save(); closeDrawer(); layoutData=null; render(); toast("数据已清空（含本地附件）");
     }}
   ]);
