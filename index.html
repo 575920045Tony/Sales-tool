@@ -7,6 +7,7 @@
 <style>
 :root{
   --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff;
+  --female:#be185d; --female-dark:#9d174d;
   --bg:#f4f6f9; --card:#ffffff; --text:#1f2937; --muted:#6b7280;
   --border:#e5e7eb; --danger:#dc2626; --danger-soft:#fef2f2; --ok:#059669;
   --shadow:0 1px 3px rgba(16,24,40,.08),0 8px 24px rgba(16,24,40,.06);
@@ -142,7 +143,9 @@ th,td{text-align:left;padding:11px 13px;border-bottom:1px solid #eef2f7;white-sp
 th{background:#f8fafc;color:#475569;font-size:12px;position:sticky;top:0;z-index:1}
 tr:hover td{background:#fafcff}
 td .link-name{color:var(--primary);font-weight:600;background:none;border:0;padding:0}
+td .link-name.female{color:var(--female)}
 td .link-name:hover{text-decoration:underline}
+td .link-name.female:hover{color:var(--female-dark)}
 /* ---------- 跟进 / 待办 ---------- */
 .filter-ctrl{border:1px solid var(--border);border-radius:7px;padding:7px 9px;background:#fff;color:var(--text)}
 .status{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap}
@@ -694,7 +697,7 @@ function renderPeople(){
   $("#peopleCount").textContent="共 "+all.length+" 人"+((kw||hasFilter)?"（筛出 "+list.length+" 人）":"");
   if(!list.length){ $("#peopleTableWrap").innerHTML='<div class="empty">'+(all.length?"没有匹配的人员":"还没有人员档案，点击右上角「新增人员」开始")+"</div>"; return; }
   $("#peopleTableWrap").innerHTML='<table><thead><tr><th>姓名</th><th>性别</th><th class="people-filter" data-kind="people" data-col="dept" title="点击筛选部门">部门<span class="sort-mark">'+pm("dept")+"</span>"+pf("dept")+' ▾</th><th class="people-filter" data-kind="people" data-col="position" title="点击筛选职位">职位<span class="sort-mark">'+pm("position")+"</span>"+pf("position")+' ▾</th><th>籍贯</th><th>电话</th><th>邮箱</th><th>生日</th><th>现住址</th><th>配偶</th><th>操作</th></tr></thead><tbody>'+
-    list.map(p=>'<tr><td><button class="link-name" data-person-id="'+esc(p.id)+'">'+esc(p.name)+"</button></td><td>"+esc(p.gender)+"</td><td>"+esc(p.dept||"—")+"</td><td>"+esc(p.position||"—")+"</td><td>"+esc(p.hometown)+"</td><td>"+esc(p.phone)+"</td><td>"+esc(p.email)+"</td><td>"+esc(p.birthday)+"</td><td>"+esc(trunc(p.address,18))+"</td><td>"+esc(p.spouse)+"</td><td>"+
+    list.map(p=>'<tr><td><button class="link-name'+(p.gender==="女"?" female":"")+'" data-person-id="'+esc(p.id)+'">'+esc(p.name)+"</button></td><td>"+esc(p.gender)+"</td><td>"+esc(p.dept||"—")+"</td><td>"+esc(p.position||"—")+"</td><td>"+esc(p.hometown)+"</td><td>"+esc(p.phone)+"</td><td>"+esc(p.email)+"</td><td>"+esc(p.birthday)+"</td><td>"+esc(trunc(p.address,18))+"</td><td>"+esc(p.spouse)+"</td><td>"+
     '<button class="btn-icon" data-edit-person="'+esc(p.id)+'" title="编辑">✎</button><button class="btn-icon" data-del-person="'+esc(p.id)+'" title="删除">🗑</button></td></tr>').join("")+"</tbody></table>";
 }
 $("#peopleSearch").addEventListener("input",renderPeople);
