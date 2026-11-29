@@ -481,7 +481,7 @@ function demoState(){
       {id:"q_1",date:"2026-11-20",customer:"示例客户：华南电子",projectId:"pr_1",productId:"pd_1",brand:"矽力杰",model:"SYxxxx",usage:"1",contact:"采购李经理",monthlyQty:"3000",price:"1.85",amount:"5550",attachment:null,status:"已报价",note:"示例报价，价格为示意"}
     ],
     samples:[
-      {id:"s_1",date:"2026-11-22",customer:"示例客户：华南电子",projectId:"pr_1",productId:"pd_1",material:"矽力杰 / SYxxxx",brand:"矽力杰",model:"SYxxxx",usage:"1",qty:"20",personId:"p_2",status:"测试中",note:"示例送样记录"}
+      {id:"s_1",date:"2026-11-22",customer:"示例客户：华南电子",projectId:"pr_1",productId:"pd_1",material:"矽力杰 / SYxxxx",brand:"矽力杰",model:"SYxxxx",usage:"1",qty:"20",personId:"p_2",status:"测试中",note:"示例送样记录",attachment:null}
     ],
     followups:[
       {id:"f_1",title:"示例：客户样品测试跟进",projectIds:["pr_1"],personId:"p_2",status:"进行中",progress:60,planDate:"2026-12-05",dueDate:"2026-12-15",note:"等待客户反馈测试结果"},
@@ -531,7 +531,7 @@ function normalize(d){
     s.productId=s.productId||""; s.brand=s.brand||""; s.model=s.model||"";
     s.material=s.material||[s.brand,s.model].filter(Boolean).join(" / ")||"";
     s.usage=s.usage||""; s.qty=s.qty||""; s.personId=s.personId||"";
-    s.status=SAMPLE_STATUS_MAP[s.status]||s.status||"已申请"; s.note=s.note||"";
+    s.status=SAMPLE_STATUS_MAP[s.status]||s.status||"已申请"; s.note=s.note||""; s.attachment=s.attachment||null;
   });
   d.meta.quoteCols=d.meta.quoteCols||[]; d.meta.sampleCols=d.meta.sampleCols||[]; d.meta.followupCols=d.meta.followupCols||[];
   d.followups=Array.isArray(d.followups)?d.followups:[];
@@ -1400,7 +1400,7 @@ function addMember(prId){
 let pendingMatFile=null;
 function renderMatAttachInfo(){
   const box=$("#matAttachInfo"); if(!box) return;
-  box.innerHTML=pendingMatFile&&pendingMatFile.data?'<div style="font-size:12px;margin-top:6px">已选附件：<a href="'+esc(pendingMatFile.data)+'" download="'+esc(pendingMatFile.name)+'">'+esc(pendingMatFile.name)+"</a> <button type=\"button\" class=\"btn btn-sm\" id=\"clearMatFile\">移除</button></div>":'<div class="muted" style="font-size:12px;margin-top:6px">暂无附件（文件仅保存在本机浏览器，建议小于 1MB）</div>';
+  box.innerHTML=pendingMatFile&&pendingMatFile.data?'<div style="font-size:12px;margin-top:6px">已选附件：<a href="'+esc(pendingMatFile.data)+'" download="'+esc(pendingMatFile.name)+'">'+esc(pendingMatFile.name)+"</a> <button type=\"button\" class=\"btn btn-sm\" id=\"clearMatFile\">移除</button></div>":'<div class="muted" style="font-size:12px;margin-top:6px">暂无附件（附件大小不限；文件仅保存在本机浏览器，容量受浏览器限制）</div>';
   const btn=$("#clearMatFile"); if(btn) btn.onclick=()=>{ pendingMatFile=null; const f=$('#modalBody [data-key="attachment"]'); if(f) f.value=""; renderMatAttachInfo(); };
 }
 function editMaterial(prId,pdId,idx){
@@ -1421,7 +1421,6 @@ function editMaterial(prId,pdId,idx){
   const fileInput=$('#modalBody [data-key="attachment"]');
   if(fileInput) fileInput.addEventListener("change",e=>{
     const f=e.target.files[0]; if(!f) return;
-    if(f.size>1024*1024){ toast("附件请控制在 1MB 以内",true); e.target.value=""; return; }
     const rd=new FileReader(); rd.onload=()=>{ pendingMatFile={name:f.name,data:rd.result}; renderMatAttachInfo(); }; rd.readAsDataURL(f);
   });
 }
@@ -1564,6 +1563,7 @@ const BIZ_COLS={
     {k:"usage",label:"单机用量",v:x=>x.usage||"",c:x=>esc(x.usage||"—")},
     {k:"qty",label:"送样数量",v:x=>x.qty||"",c:x=>esc(x.qty||"—")},
     {k:"person",label:"送样负责人",v:x=>personName(x.personId),c:x=>personChip(x.personId)},
+    {k:"attachment",label:"附件",v:x=>x.attachment&&x.attachment.name||"",c:x=>x.attachment&&x.attachment.name?'<a class="attach-link" href="'+esc(x.attachment.data)+'" download="'+esc(x.attachment.name)+'">'+esc(trunc(x.attachment.name,18))+"</a>":"—"},
     {k:"status",label:"状态",v:x=>x.status||"",c:x=>'<span class="status '+bizStatusCls(x.status)+'" data-sample-status="'+esc(x.id)+'" title="双击切换状态">'+esc(x.status)+"</span>"},
     {k:"note",label:"备注",v:x=>x.note||"",c:x=>esc(trunc(x.note||"—",22))}
   ],
@@ -1680,11 +1680,11 @@ $("#colPop").addEventListener("click",e=>{
   render();
 });
 const QUOTE_FIELDS=[["date","报价日期","date"],["customer","客户","text"],["projectId","项目","select:"],["brand","品牌","select:"+BRANDS.join(",")],["model","料号","text"],["usage","单机用量","text"],["contact","对接人","text"],["monthlyQty","预估月用量","text"],["price","单价（元）","text"],["amount","总价（元）","text"],["status","状态","select:待报价,已报价,客户确认中,已成交,已失效"],["note","备注","textarea"],["attachment","附件","file"]];
-const SAMPLE_FIELDS=[["date","送样日期","date"],["customer","客户","text"],["projectId","关联项目","select:"],["material","物料","text"],["usage","单机用量","text"],["qty","送样数量","text"],["personId","送样负责人","select:"],["status","状态","select:"+SAMPLE_STATUSES.join(",")],["note","备注","textarea"]];
+const SAMPLE_FIELDS=[["date","送样日期","date"],["customer","客户","text"],["projectId","关联项目","select:"],["material","物料","text"],["usage","单机用量","text"],["qty","送样数量","text"],["personId","送样负责人","select:"],["status","状态","select:"+SAMPLE_STATUSES.join(",")],["note","备注","textarea"],["attachment","附件","file"]];
 let pendingQuoteFile=null;
 function renderQuoteAttach(){
   const box=$("#quoteAttachInfo"); if(!box) return;
-  box.innerHTML=pendingQuoteFile&&pendingQuoteFile.data?'<div style="font-size:12px;margin-top:6px">已选附件：<a class="attach-link" href="'+esc(pendingQuoteFile.data)+'" download="'+esc(pendingQuoteFile.name)+'">'+esc(pendingQuoteFile.name)+'</a> <button type="button" class="btn btn-sm" id="clearQuoteFile">移除</button></div>':'<div class="muted" style="font-size:12px;margin-top:6px">暂无附件（文件仅保存在本机浏览器，建议小于 1MB）</div>';
+  box.innerHTML=pendingQuoteFile&&pendingQuoteFile.data?'<div style="font-size:12px;margin-top:6px">已选附件：<a class="attach-link" href="'+esc(pendingQuoteFile.data)+'" download="'+esc(pendingQuoteFile.name)+'">'+esc(pendingQuoteFile.name)+'</a> <button type="button" class="btn btn-sm" id="clearQuoteFile">移除</button></div>':'<div class="muted" style="font-size:12px;margin-top:6px">暂无附件（附件大小不限；文件仅保存在本机浏览器，容量受浏览器限制）</div>';
   const btn=$("#clearQuoteFile"); if(btn) btn.onclick=()=>{ pendingQuoteFile=null; const f=$('#modalBody [data-key="attachment"]'); if(f) f.value=""; renderQuoteAttach(); };
 }
 function editQuote(id){
@@ -1704,7 +1704,6 @@ function editQuote(id){
   const fileInput=$('#modalBody [data-key="attachment"]');
   if(fileInput) fileInput.addEventListener("change",e=>{
     const f=e.target.files[0]; if(!f) return;
-    if(f.size>1024*1024){ toast("附件请控制在 1MB 以内",true); e.target.value=""; return; }
     const rd=new FileReader(); rd.onload=()=>{ pendingQuoteFile={name:f.name,data:rd.result}; renderQuoteAttach(); }; rd.readAsDataURL(f);
   });
 }
@@ -1715,24 +1714,37 @@ function renderQuotes(){
   $("#quoteCount").textContent="共 "+state.quotes.length+" 条"+(kw||Object.keys(bizUi.quote.filter).length||bizUi.quote.sort?"（筛出 "+list.length+"）":"");
   renderBizTable("quote",list,"#quoteList","quote");
 }
+let pendingSampleFile=null;
+function renderSampleAttach(){
+  const box=$("#sampleAttachInfo"); if(!box) return;
+  box.innerHTML=pendingSampleFile&&pendingSampleFile.data?'<div style="font-size:12px;margin-top:6px">已选附件：<a class="attach-link" href="'+esc(pendingSampleFile.data)+'" download="'+esc(pendingSampleFile.name)+'">'+esc(pendingSampleFile.name)+'</a> <button type="button" class="btn btn-sm" id="clearSampleFile">移除</button></div>':'<div class="muted" style="font-size:12px;margin-top:6px">暂无附件（附件大小不限；文件仅保存在本机浏览器，容量受浏览器限制）</div>';
+  const btn=$("#clearSampleFile"); if(btn) btn.onclick=()=>{ pendingSampleFile=null; const f=$('#modalBody [data-key="attachment"]'); if(f) f.value=""; renderSampleAttach(); };
+}
 function editSample(id){
   const s=id?state.samples.find(x=>x.id===id):null;
+  pendingSampleFile=s&&s.attachment?s.attachment:null;
   openFormModal({title:s?"编辑送样":"新增送样",fields:SAMPLE_FIELDS,values:s||{date:dateStr().replace(/(\d{4})(\d{2})(\d{2})/,"$1-$2-$3"),status:"已申请"},onSubmit:v=>{
     if(!v.customer.trim()){ toast("客户不能为空",true); return false; }
     const mat=materialByLabel(v.material.trim(),v.projectId);
-    const data={date:v.date,customer:v.customer.trim(),projectId:v.projectId||"",productId:mat?mat.productId:"",material:v.material.trim(),brand:mat?mat.brand:"",model:mat?mat.model:"",materialIdx:mat?mat.idx:null,usage:v.usage.trim(),qty:v.qty.trim(),personId:v.personId,status:v.status,note:v.note};
+    const data={date:v.date,customer:v.customer.trim(),projectId:v.projectId||"",productId:mat?mat.productId:"",material:v.material.trim(),brand:mat?mat.brand:"",model:mat?mat.model:"",materialIdx:mat?mat.idx:null,usage:v.usage.trim(),qty:v.qty.trim(),personId:v.personId,status:v.status,note:v.note,attachment:pendingSampleFile};
     if(s) Object.assign(s,data); else state.samples.push(Object.assign({id:newId("s")},data));
     save(); render(); toast(s?"已保存送样":"已新增送样");
   },submitText:s?"保存":"新增"});
   setSelOpts($('#modalBody [data-key="projectId"]'),Object.values(state.projects).map(p=>({v:p.id,l:p.name})),s?s.projectId:"");
   setSelOpts($('#modalBody [data-key="personId"]'),Object.values(state.people).map(p=>({v:p.id,l:p.name})),s?s.personId:"");
   bindBizMaterial("sample",s);
+  const info=document.createElement("div"); info.id="sampleAttachInfo"; $("#modalBody").appendChild(info); renderSampleAttach();
+  const fileInput=$('#modalBody [data-key="attachment"]');
+  if(fileInput) fileInput.addEventListener("change",e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const rd=new FileReader(); rd.onload=()=>{ pendingSampleFile={name:f.name,data:rd.result}; renderSampleAttach(); }; rd.readAsDataURL(f);
+  });
 }
 function renderSamples(){
   const kw=$("#sampleSearch").value.trim().toLowerCase(),st=$("#sampleStatus").value;
   let list=state.samples.slice();
   if(st) list=list.filter(s=>s.status===st);
-  if(kw) list=list.filter(s=>[s.customer,s.material,s.note,personName(s.personId),s.projectId&&state.projects[s.projectId]?state.projects[s.projectId].name:""].some(v=>String(v||"").toLowerCase().includes(kw)));
+  if(kw) list=list.filter(s=>[s.customer,s.material,s.note,s.attachment&&s.attachment.name||"",personName(s.personId),s.projectId&&state.projects[s.projectId]?state.projects[s.projectId].name:""].some(v=>String(v||"").toLowerCase().includes(kw)));
   list=bizFiltered("sample",list);
   $("#sampleCount").textContent="共 "+state.samples.length+" 条"+(kw||st||Object.keys(bizUi.sample.filter).length||bizUi.sample.sort?"（筛出 "+list.length+"）":"");
   renderBizTable("sample",list,"#sampleList","sample");
@@ -2083,10 +2095,10 @@ function exportXLSX(handle){
   ws7["!cols"]=[{wch:13},{wch:22},{wch:24},{wch:14},{wch:18},{wch:10},{wch:14},{wch:12},{wch:10},{wch:12},{wch:14},{wch:22},{wch:30}];
   XLSX.utils.book_append_sheet(wb,ws7,"报价明细");
   // Sheet8 送样明细
-  const h8=["送样日期","客户","关联项目","物料","单机用量","送样数量","送样负责人","状态","备注"];
-  const rows8=(state.samples||[]).map(s=>[s.date,s.customer,s.projectId&&state.projects[s.projectId]?state.projects[s.projectId].name:"",s.material,s.usage,s.qty,personName(s.personId),s.status,s.note||""]);
+  const h8=["送样日期","客户","关联项目","物料","单机用量","送样数量","送样负责人","状态","附件名称","备注"];
+  const rows8=(state.samples||[]).map(s=>[s.date,s.customer,s.projectId&&state.projects[s.projectId]?state.projects[s.projectId].name:"",s.material,s.usage,s.qty,personName(s.personId),s.status,s.attachment&&s.attachment.name||"",s.note||""]);
   const ws8=XLSX.utils.aoa_to_sheet([h8].concat(rows8));
-  ws8["!cols"]=[{wch:13},{wch:22},{wch:24},{wch:26},{wch:10},{wch:12},{wch:14},{wch:14},{wch:30}];
+  ws8["!cols"]=[{wch:13},{wch:22},{wch:24},{wch:26},{wch:10},{wch:12},{wch:14},{wch:14},{wch:22},{wch:30}];
   XLSX.utils.book_append_sheet(wb,ws8,"送样明细");
   const name="组织人事数据_"+dateStr()+".xlsx";
   if(handle){
