@@ -74,6 +74,8 @@ a{color:var(--primary)}
 .node.dragging{cursor:grabbing}
 .node.drop-target rect{stroke:#f59e0b;stroke-width:3;stroke-dasharray:none}
 .edge-hit{cursor:pointer;pointer-events:stroke}
+.fold-btn{cursor:pointer}
+.fold-btn:hover{fill:#ede9fe;stroke:#6d28d9;stroke-width:2}
 .edge-drag{pointer-events:none}
 .edge.active{filter:drop-shadow(0 0 3px rgba(37,99,235,.45))}
 .edge-end{cursor:grab;pointer-events:all}
@@ -638,7 +640,7 @@ function normalize(d){
     } else savedOrder.push(k);
   });
   d.meta.tabOrder=savedOrder;
-  Object.values(d.org.nodes).forEach(n=>{ n.children=n.children||[]; n.note=n.note||""; n.personId=n.personId||null; n.personName=n.personName||""; if(typeof n.x!=="number"||typeof n.y!=="number"){ delete n.x; delete n.y; } if(n.name) n.name=migrateDept(n.name); });
+  Object.values(d.org.nodes).forEach(n=>{ n.children=n.children||[]; n.note=n.note||""; n.personId=n.personId||null; n.personName=n.personName||""; n.collapsed=!!n.collapsed; if(typeof n.x!=="number"||typeof n.y!=="number"){ delete n.x; delete n.y; } if(n.name) n.name=migrateDept(n.name); });
   Object.values(d.people).forEach(p=>{ PERSON_FIELDS.forEach(f=>{ if(p[f[0]]==null) p[f[0]]=""; }); if(p.dept) p.dept=migrateDept(p.dept); });
   Object.values(d.projects).forEach(pr=>{
     pr.products=pr.products||[]; pr.note=pr.note||"";
@@ -963,7 +965,7 @@ function computeLayout(rootOverride){
   const pos={}; let cursor=0,maxDepth=0;
   function walk(id,depth){
     maxDepth=Math.max(maxDepth,depth);
-    const n=nodes[id]; const kids=(n&&n.children||[]).filter(c=>nodes[c]);
+    const n=nodes[id]; const kids=(n&&!n.collapsed?(n.children||[]):[]).filter(c=>nodes[c]);
     let x;
     if(!kids.length){ x=cursor*GAP_X; cursor++; }
     else { const xs=kids.map(c=>walk(c,depth+1)); x=(xs[0]+xs[xs.length-1])/2; }
@@ -1053,6 +1055,12 @@ function buildGraphContent(exportMode){
     else out+='<text x="'+(p.x)+'" y="'+(y+65)+'" text-anchor="middle" font-size="11" fill="#64748b" font-family="Microsoft YaHei,PingFang SC,Arial,sans-serif">未设负责人</text>';
     out+="<title>"+esc(n.name+(n.note?"\n备注："+n.note:""))+"</title>";
     if(!exportMode){
+      const visibleKids=(n.children||[]).filter(c=>nodes[c]);
+      if(visibleKids.length){
+        const fy=y+NODE_H/2, folded=!!n.collapsed;
+        out+='<circle class="fold-btn" data-tool-act="fold" cx="'+x+'" cy="'+fy+'" r="10" fill="#fff" stroke="#7c3aed" stroke-width="1.5"/>';
+        out+='<text data-tool-act="fold" x="'+x+'" y="'+(fy+4)+'" text-anchor="middle" font-size="13" font-weight="700" fill="#7c3aed" font-family="Arial">'+(folded?"+":"−")+"</text>";
+      }
       out+='<g class="node-tools no-export">';
       const bx=x+NODE_W-13;
       [["add","＋","#2563eb"],["edit","✎","#0f766e"],["del","×","#dc2626"]].forEach((t,i)=>{
@@ -1074,7 +1082,7 @@ function drawGraph(){
   if(el){
     const total=Object.keys(state.org.nodes).length;
     const manual=Object.values(state.org.nodes).filter(n=>typeof n.x==="number"&&typeof n.y==="number").length;
-    el.textContent=total+" 个节点"+(manual?" · "+manual+" 个已手动摆放":"")+" · 双击方框空白弹新增按键 / 双击文字编辑 / 点连线可拖拽改层级";
+    el.textContent=total+" 个节点"+(manual?" · "+manual+" 个已手动摆放":"")+" · 点节点左侧 ± 收起/展开下级 / 双击方框空白弹新增按键 / 双击文字编辑 / 点连线可拖拽改层级";
   }
 }
 function currentScopeRoot(){
@@ -1108,6 +1116,25 @@ function renderOrg(){
   $("#addRootBtn").textContent=noRoot?"＋ 新建根节点":"＋ 新建根节点（当前已有根）";
   fitGraph();
   setupPanZoom();
+}
+function autoArrangeAll(){
+  Object.values(state.org.nodes).forEach(n=>{ delete n.x; delete n.y; });
+}
+function ensureParentExpanded(parentId){
+  const p=state.org.nodes[parentId];
+  if(p&&p.collapsed){ p.collapsed=false; autoArrangeAll(); }
+}
+function toggleFold(id){
+  const n=state.org.nodes[id]; if(!n) return;
+  if(!(n.children||[]).some(c=>state.org.nodes[c])) return;
+  if(n.collapsed){
+    n.collapsed=false; autoArrangeAll();
+    toast("已展开下级，并重新自动排列");
+  } else {
+    n.collapsed=true;
+    toast("已收起 "+n.children.length+" 个下级分支");
+  }
+  save(); render();
 }
 function resetAllLayout(){
   const moved=Object.values(state.org.nodes).filter(n=>typeof n.x==="number").length;
@@ -1406,7 +1433,7 @@ function addChild(parentId){
     if(!v.name.trim()){ toast("名称不能为空",true); return false; }
     const id=newId("o"); state.org.nodes[id]={id,name:v.name.trim(),parentId:parentId,children:[],note:v.note,personId:null,personName:""};
     applyOrgPerson(state.org.nodes[id], null, v.personText);
-    state.org.nodes[parentId].children.push(id); save(); render(); toast("已添加下级节点");
+    state.org.nodes[parentId].children.push(id); ensureParentExpanded(parentId); save(); render(); toast("已添加下级节点");
   }});
   enablePersonNameCombo($('#modalBody [data-key="personText"]'));
 }
@@ -1426,7 +1453,7 @@ function addSibling(id){
     if(!v.name.trim()){ toast("名称不能为空",true); return false; }
     const nid=newId("o"); state.org.nodes[nid]={id:nid,name:v.name.trim(),parentId:n.parentId,children:[],note:v.note,personId:null};
     const arr=state.org.nodes[n.parentId].children,idx=arr.indexOf(id); arr.splice(idx+1,0,nid);
-    save(); render(); toast("已添加同级节点");
+    ensureParentExpanded(n.parentId); save(); render(); toast("已添加同级节点");
   }});
 }
 /* 四方向新增：上=插入上级，下=下级，左/右=同级前后 */
@@ -1449,10 +1476,12 @@ function addRelative(id,dir){
         const arr=state.org.nodes[oldParent].children,idx=arr.indexOf(id);
         if(idx<0) arr.push(nid); else arr.splice(idx,1,nid);
       } else state.org.rootId=nid;
+      ensureParentExpanded(oldParent);
     } else {
       state.org.nodes[nid]={id:nid,name:v.name.trim(),parentId:n.parentId,children:[],note:v.note,personId:null,personName:""};
       const arr=state.org.nodes[n.parentId].children,idx=arr.indexOf(id);
       arr.splice(dir==="left"?(idx<0?0:idx):(idx<0?arr.length:idx+1),0,nid);
+      ensureParentExpanded(n.parentId);
     }
     applyOrgPerson(state.org.nodes[nid], null, v.personText);
     save(); render(); toast("已新增节点");
@@ -1511,7 +1540,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeDrawer(); cl
 $("#addRootBtn").addEventListener("click",addRoot);
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-tool-act]");
-  if(t){ const id=t.closest("[data-node-id]").dataset.nodeId; ({add:addChild,edit:editNode,del:deleteNode})[t.dataset.toolAct](id); return; }
+  if(t){ const id=t.closest("[data-node-id]").dataset.nodeId; ({add:addChild,edit:editNode,del:deleteNode,fold:toggleFold})[t.dataset.toolAct](id); return; }
   const name=e.target.closest("[data-person-id]");
   if(name){ e.preventDefault(); e.stopPropagation(); openDrawer(name.dataset.personId,false); }
 });
