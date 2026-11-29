@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.3 | 2026-11-29 | Auto-close drawer after adding a person |
 | v1.0.2 | 2026-11-29 | Rename department option to Sales Dept |
 | v1.0.1 | 2026-11-29 | Add auto-backup script, verify full push flow |
 | v1.0.0 | 2026-11-29 | 首次 GitHub 备份。含全部 7 个模块及此前 12 轮迭代成果：组织架构对齐参考线、报价/送样字段改造与表头筛选、负责人多选与确认按钮、人员部门/职位字段、按钮可读性优化等。 |
