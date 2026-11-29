@@ -1422,24 +1422,28 @@ function addRelative(id,dir){
     toast("根节点没有同级，请用「上方新增」添加上级",true); return;
   }
   const titles={up:"上方新增（插入上级）",left:"左侧新增（同级在前）",right:"右侧新增（同级在后）"};
-  openFormModal({title:titles[dir]||"新增节点",fields:[["name","节点名称","text"],["note","备注","textarea"]],values:{},onSubmit:v=>{
+  /* 与「下方增加」保持一致的弹窗：节点名称 / 备注 / 负责人（带搜索） */
+  openFormModal({title:titles[dir]||"新增节点",fields:[["name","节点名称","text"],["note","备注","textarea"],["personId","负责人","select:"]],values:{},onSubmit:v=>{
     if(!v.name.trim()){ toast("名称不能为空",true); return false; }
     const nid=newId("o");
     if(dir==="up"){
       const oldParent=n.parentId;
-      state.org.nodes[nid]={id:nid,name:v.name.trim(),parentId:oldParent,children:[id],note:v.note,personId:null};
+      state.org.nodes[nid]={id:nid,name:v.name.trim(),parentId:oldParent,children:[id],note:v.note,personId:v.personId||null};
       n.parentId=nid;
       if(oldParent&&state.org.nodes[oldParent]){
         const arr=state.org.nodes[oldParent].children,idx=arr.indexOf(id);
         if(idx<0) arr.push(nid); else arr.splice(idx,1,nid);
       } else state.org.rootId=nid;
     } else {
-      state.org.nodes[nid]={id:nid,name:v.name.trim(),parentId:n.parentId,children:[],note:v.note,personId:null};
+      state.org.nodes[nid]={id:nid,name:v.name.trim(),parentId:n.parentId,children:[],note:v.note,personId:v.personId||null};
       const arr=state.org.nodes[n.parentId].children,idx=arr.indexOf(id);
       arr.splice(dir==="left"?(idx<0?0:idx):(idx<0?arr.length:idx+1),0,nid);
     }
     save(); render(); toast("已新增节点");
   }});
+  const sel=$('#modalBody [data-key="personId"]');
+  if(sel) sel.innerHTML='<option value="">（无）</option>'+Object.values(state.people).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+"</option>").join("");
+  if(sel) enablePersonSearch(sel);
 }
 function deleteNode(id){
   const n=state.org.nodes[id]; if(!n) return;
