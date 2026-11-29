@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.10 | 2026-11-29 | All headers filterable with drag-to-scroll |
 | v1.0.9 | 2026-11-29 | Searchable person selectors across all dialogs |
 | v1.0.8 | 2026-11-29 | Excel contact import with standard template |
 | v1.0.7 | 2026-11-29 | Store attachments in IndexedDB |
