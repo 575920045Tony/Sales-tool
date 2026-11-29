@@ -74,8 +74,10 @@ a{color:var(--primary)}
 .node.dragging{cursor:grabbing}
 .node.drop-target rect{stroke:#f59e0b;stroke-width:3;stroke-dasharray:none}
 .edge-hit{cursor:pointer;pointer-events:stroke}
-.fold-btn{cursor:pointer}
-.fold-btn:hover{fill:#ede9fe;stroke:#6d28d9;stroke-width:2}
+.fold-ctrl{opacity:0;pointer-events:none;transition:opacity .15s}
+.node:hover .fold-ctrl{opacity:1;pointer-events:auto}
+.fold-ctrl circle,.fold-ctrl text{cursor:pointer}
+.fold-ctrl:hover circle{fill:#eff6ff;stroke-width:2}
 .edge-drag{pointer-events:none}
 .edge.active{filter:drop-shadow(0 0 3px rgba(37,99,235,.45))}
 .edge-end{cursor:grab;pointer-events:all}
@@ -1057,9 +1059,11 @@ function buildGraphContent(exportMode){
     if(!exportMode){
       const visibleKids=(n.children||[]).filter(c=>nodes[c]);
       if(visibleKids.length){
-        const fy=y+NODE_H/2, folded=!!n.collapsed;
-        out+='<circle class="fold-btn" data-tool-act="fold" cx="'+x+'" cy="'+fy+'" r="10" fill="#fff" stroke="#7c3aed" stroke-width="1.5"/>';
-        out+='<text data-tool-act="fold" x="'+x+'" y="'+(fy+4)+'" text-anchor="middle" font-size="13" font-weight="700" fill="#7c3aed" font-family="Arial">'+(folded?"+":"−")+"</text>";
+        const fy=y+NODE_H-9, folded=!!n.collapsed, fc=p.manual?"#818cf8":"#93c5fd";
+        out+='<g class="fold-ctrl">';
+        out+='<circle class="fold-btn" data-tool-act="fold" cx="'+p.x+'" cy="'+fy+'" r="9" fill="#fff" stroke="'+fc+'" stroke-width="1.5"/>';
+        out+='<text data-tool-act="fold" x="'+p.x+'" y="'+(fy+4)+'" text-anchor="middle" font-size="12" font-weight="700" fill="'+fc+'" font-family="Arial">'+(folded?"+":"−")+"</text>";
+        out+="</g>";
       }
       out+='<g class="node-tools no-export">';
       const bx=x+NODE_W-13;
@@ -1082,7 +1086,7 @@ function drawGraph(){
   if(el){
     const total=Object.keys(state.org.nodes).length;
     const manual=Object.values(state.org.nodes).filter(n=>typeof n.x==="number"&&typeof n.y==="number").length;
-    el.textContent=total+" 个节点"+(manual?" · "+manual+" 个已手动摆放":"")+" · 点节点左侧 ± 收起/展开下级 / 双击方框空白弹新增按键 / 双击文字编辑 / 点连线可拖拽改层级";
+    el.textContent=total+" 个节点"+(manual?" · "+manual+" 个已手动摆放":"")+" · 悬停节点点底部 ± 收起/展开下级 / 双击方框空白弹新增按键 / 双击文字编辑 / 点连线可拖拽改层级";
   }
 }
 function currentScopeRoot(){
