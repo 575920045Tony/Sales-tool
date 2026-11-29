@@ -82,6 +82,14 @@ a{color:var(--primary)}
 .edge.active{filter:drop-shadow(0 0 3px rgba(37,99,235,.45))}
 .edge-end{cursor:grab;pointer-events:all}
 .edge-end:hover{fill:#f59e0b}
+.org-statusbar{position:absolute;left:14px;top:14px;z-index:4;width:46px;background:rgba(255,255,255,.94);border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow);padding:8px 5px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:default}
+.os-title{font-size:10px;color:var(--muted);white-space:nowrap}
+.os-track{width:12px;height:180px;background:#e8eef7;border-radius:7px;position:relative;overflow:hidden}
+.os-fill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#60a5fa,#2563eb);border-radius:7px;transition:height .2s}
+.os-num{font-size:10px;color:var(--primary);font-weight:700;white-space:nowrap}
+.mini-map{position:absolute;right:16px;bottom:60px;z-index:4;width:190px;height:126px;background:rgba(255,255,255,.96);border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow);padding:4px}
+.mm-title{font-size:10px;color:var(--muted);padding:0 4px 3px;white-space:nowrap}
+.mini-map svg{position:static;width:100%;height:calc(100% - 15px);display:block;cursor:crosshair;background:#fafcff;border-radius:5px}
 .canvas-tools{position:absolute;right:16px;bottom:16px;display:flex;gap:6px;z-index:4}
 .canvas-tools button{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:#fff;box-shadow:var(--shadow);font-size:16px;color:var(--text)}
 .canvas-tools button:hover{color:var(--primary);border-color:#93c5fd}
@@ -308,6 +316,15 @@ th.people-filter:hover{color:var(--primary);background:var(--primary-soft)}
         <button class="btn btn-primary btn-sm" id="addRootBtn">＋ 新建根节点</button>
       </div>
       <div class="canvas-wrap" id="canvasWrap">
+        <div class="org-statusbar" id="orgStatusbar" title="展开状态">
+          <div class="os-title">展开状态</div>
+          <div class="os-track"><div class="os-fill" id="osFill"></div></div>
+          <div class="os-num" id="osNum">0/0</div>
+        </div>
+        <div class="mini-map" id="miniMap" style="display:none">
+          <div class="mm-title">全局缩略图 · 点击定位</div>
+          <svg id="miniSvg" preserveAspectRatio="none"><g id="miniContent"></g><rect id="miniView" fill="rgba(37,99,235,.10)" stroke="#2563eb" stroke-width="2"/></svg>
+        </div>
         <div class="org-hint" id="orgHint"></div>
         <div class="canvas-tools">
           <button id="zoomIn" title="放大">＋</button>
@@ -1078,7 +1095,42 @@ function buildGraphContent(exportMode){
   });
   return out;
 }
-function applyTransform(){ const g=$("#orgViewport"); if(g) g.setAttribute("transform","translate("+graph.tx+","+graph.ty+") scale("+graph.k+")"); }
+function applyTransform(){ const g=$("#orgViewport"); if(g) g.setAttribute("transform","translate("+graph.tx+","+graph.ty+") scale("+graph.k+")"); updateMiniMap(); }
+function updateOrgStatus(){
+  const fill=$("#osFill"),num=$("#osNum"),bar=$("#orgStatusbar");
+  if(!fill||!num||!layoutData) return;
+  const total=Object.keys(state.org.nodes).length, vis=layoutData.ids.length;
+  fill.style.height=(total?Math.round(vis/total*100):100)+"%";
+  num.textContent=vis+"/"+total;
+  bar.title="展开状态：显示 "+vis+" / "+total+" 个节点（已隐藏 "+(total-vis)+" 个）";
+}
+function updateMiniMap(){
+  const box=$("#miniMap"),svg=$("#miniSvg"),content=$("#miniContent"),view=$("#miniView");
+  if(!box||!svg||!content||!view||!layoutData) return;
+  const wrap=$("#canvasWrap"),g=layoutData;
+  const W=wrap.clientWidth||window.innerWidth-44,H=wrap.clientHeight||window.innerHeight-112;
+  if(g.w*graph.k<=W+2&&g.h*graph.k<=H+2){ box.style.display="none"; return; }
+  box.style.display="block";
+  svg.setAttribute("viewBox",g.x0+" "+g.y0+" "+g.w+" "+g.h);
+  let out="";
+  g.ids.forEach(id=>{
+    const p=g.pos[id]; if(!p) return;
+    const folded=!!(state.org.nodes[id]&&state.org.nodes[id].collapsed);
+    out+='<rect x="'+(p.x-NODE_W/2)+'" y="'+p.y+'" width="'+NODE_W+'" height="'+NODE_H+'" rx="8" fill="'+(folded?"#c7d2fe":"#bfdbfe")+'" stroke="#93c5fd" stroke-width="'+(g.w/240)+'"/>';
+  });
+  content.innerHTML=out;
+  view.setAttribute("x",-graph.tx/graph.k); view.setAttribute("y",-graph.ty/graph.k);
+  view.setAttribute("width",W/graph.k); view.setAttribute("height",H/graph.k);
+  view.setAttribute("stroke-width",Math.max(g.w,g.h)/180);
+}
+function miniMapClick(e){
+  const svg=$("#miniSvg"); if(!svg||!layoutData) return;
+  const r=svg.getBoundingClientRect(),g=layoutData;
+  if(!r.width||!r.height) return;
+  const gx=g.x0+(e.clientX-r.left)/r.width*g.w, gy=g.y0+(e.clientY-r.top)/r.height*g.h;
+  const wrap=$("#canvasWrap"),W=wrap.clientWidth||window.innerWidth-44,H=wrap.clientHeight||window.innerHeight-112;
+  graph.tx=W/2-gx*graph.k; graph.ty=H/2-gy*graph.k; applyTransform();
+}
 function drawGraph(){
   const vp=$("#orgViewport"); if(!vp) return;
   vp.innerHTML=buildGraphContent(false);
@@ -1088,6 +1140,7 @@ function drawGraph(){
     const manual=Object.values(state.org.nodes).filter(n=>typeof n.x==="number"&&typeof n.y==="number").length;
     el.textContent=total+" 个节点"+(manual?" · "+manual+" 个已手动摆放":"")+" · 悬停节点点底部 ± 收起/展开下级 / 双击方框空白弹新增按键 / 双击文字编辑 / 点连线可拖拽改层级";
   }
+  updateOrgStatus(); updateMiniMap();
 }
 function currentScopeRoot(){
   const s=$("#orgScope");
@@ -1111,9 +1164,12 @@ function renderOrg(){
   layoutData=computeLayout(currentScopeRoot());
   const wrap=$("#canvasWrap");
   if(!$("#orgSvg")){
-    wrap.innerHTML='<div class="org-hint" id="orgHint"></div><div class="canvas-tools"><button id="zoomIn" title="放大">＋</button><button id="zoomOut" title="缩小">－</button><button id="zoomFit" title="适应窗口">⤢</button></div>'+
+    wrap.innerHTML='<div class="org-statusbar" id="orgStatusbar" title="展开状态"><div class="os-title">展开状态</div><div class="os-track"><div class="os-fill" id="osFill"></div></div><div class="os-num" id="osNum">0/0</div></div>'+
+      '<div class="mini-map" id="miniMap" style="display:none"><div class="mm-title">全局缩略图 · 点击定位</div><svg id="miniSvg" preserveAspectRatio="none"><g id="miniContent"></g><rect id="miniView" fill="rgba(37,99,235,.10)" stroke="#2563eb" stroke-width="2"/></svg></div>'+
+      '<div class="org-hint" id="orgHint"></div><div class="canvas-tools"><button id="zoomIn" title="放大">＋</button><button id="zoomOut" title="缩小">－</button><button id="zoomFit" title="适应窗口">⤢</button></div>'+
       '<svg id="orgSvg"><g id="orgViewport"></g></svg>';
     $("#zoomIn").onclick=()=>zoomAt(1.2); $("#zoomOut").onclick=()=>zoomAt(1/1.2); $("#zoomFit").onclick=fitGraph;
+    $("#miniSvg").addEventListener("click",miniMapClick);
   }
   drawGraph();
   const noRoot=!state.org.nodes[state.org.rootId];
@@ -1276,7 +1332,7 @@ function setupPanZoom(){
   wrap.addEventListener("wheel",e=>{ e.preventDefault(); zoomAt(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY); closeNodePopover(); },{passive:false});
   let drag=null,moved=false,nodeDrag=null,edgeDrag=null,suppressClick=false,clickTimer=null,edgeClickGuard=false;
   wrap.addEventListener("mousedown",e=>{
-    if(e.button!==0||e.target.closest("[data-tool-act]")||e.target.closest(".canvas-tools")||e.target.closest(".node-popover")) return;
+    if(e.button!==0||e.target.closest("[data-tool-act]")||e.target.closest(".canvas-tools")||e.target.closest(".node-popover")||e.target.closest(".mini-map")||e.target.closest(".org-statusbar")) return;
     clearTimeout(clickTimer); closeNodePopover();
     const eh=e.target.closest("[data-edge-id],[data-edge-hold]");
     if(eh){
