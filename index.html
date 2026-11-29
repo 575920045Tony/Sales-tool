@@ -638,7 +638,7 @@ function normalize(d){
     } else savedOrder.push(k);
   });
   d.meta.tabOrder=savedOrder;
-  Object.values(d.org.nodes).forEach(n=>{ n.children=n.children||[]; n.note=n.note||""; n.personId=n.personId||null; if(typeof n.x!=="number"||typeof n.y!=="number"){ delete n.x; delete n.y; } if(n.name) n.name=migrateDept(n.name); });
+  Object.values(d.org.nodes).forEach(n=>{ n.children=n.children||[]; n.note=n.note||""; n.personId=n.personId||null; n.personName=n.personName||""; if(typeof n.x!=="number"||typeof n.y!=="number"){ delete n.x; delete n.y; } if(n.name) n.name=migrateDept(n.name); });
   Object.values(d.people).forEach(p=>{ PERSON_FIELDS.forEach(f=>{ if(p[f[0]]==null) p[f[0]]=""; }); if(p.dept) p.dept=migrateDept(p.dept); });
   Object.values(d.projects).forEach(pr=>{
     pr.products=pr.products||[]; pr.note=pr.note||"";
@@ -690,6 +690,20 @@ function roleIds(pd,role){
   return v&&state.people[v]?[v]:[];
 }
 function personName(id){ return state.people[id] ? state.people[id].name : ""; }
+/* 组织节点负责人显示名：优先档案关联，其次自由输入的姓名文本 */
+function orgPersonName(n){
+  if(!n) return "";
+  if(n.personId && state.people[n.personId]) return state.people[n.personId].name;
+  return n.personName||"";
+}
+/* 统一处理负责人输入：若文本与档案姓名完全一致则关联 personId，否则存为自由文本 personName */
+function applyOrgPerson(node, personId, textName){
+  const name=String(textName||"").trim();
+  const match=Object.values(state.people).find(p=>p.name===name);
+  if(match){ node.personId=match.id; node.personName=""; }
+  else if(name){ node.personId=null; node.personName=name; }
+  else { node.personId=null; node.personName=""; }
+}
 function personChip(id){
   if(Array.isArray(id)){
     const ids=id.filter(x=>state.people[x]);
@@ -1031,7 +1045,11 @@ function buildGraphContent(exportMode){
     out+='<path d="M '+(x+10)+' '+(y+30)+' H '+(x+NODE_W-10)+'" stroke="#e5e7eb" stroke-width="1"/>';
     out+='<text x="'+(p.x)+'" y="'+(y+20)+'" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a" font-family="Microsoft YaHei,PingFang SC,Arial,sans-serif">'+esc(trunc(n.name,13))+"</text>";
     out+='<text x="'+(p.x)+'" y="'+(y+46)+'" text-anchor="middle" font-size="11" fill="'+(note?"#64748b":"#cbd5e1")+'" font-family="Microsoft YaHei,PingFang SC,Arial,sans-serif">'+esc(note||"备注：双击编辑")+"</text>";
-    if(n.personId && state.people[n.personId]) out+='<text x="'+(p.x)+'" y="'+(y+65)+'" text-anchor="middle" font-size="11" fill="#2563eb" data-person-id="'+esc(n.personId)+'" font-family="Microsoft YaHei,PingFang SC,Arial,sans-serif">负责人：'+esc(trunc(state.people[n.personId].name,9))+"</text>";
+    const pn=orgPersonName(n);
+    if(pn){
+      const linked=n.personId&&state.people[n.personId];
+      out+='<text x="'+(p.x)+'" y="'+(y+65)+'" text-anchor="middle" font-size="11" fill="'+(linked?"#2563eb":"#7c3aed")+'"'+(linked?' data-person-id="'+esc(n.personId)+'"':"")+' font-family="Microsoft YaHei,PingFang SC,Arial,sans-serif" title="负责人：'+esc(pn)+'">负责人：'+esc(trunc(pn,9))+"</text>";
+    }
     else out+='<text x="'+(p.x)+'" y="'+(y+65)+'" text-anchor="middle" font-size="11" fill="#64748b" font-family="Microsoft YaHei,PingFang SC,Arial,sans-serif">未设负责人</text>';
     out+="<title>"+esc(n.name+(n.note?"\n备注："+n.note:""))+"</title>";
     if(!exportMode){
@@ -1357,7 +1375,6 @@ function editNode(id){
   const n=state.org.nodes[id]; if(!n) return;
   const banned=new Set([id].concat(descendants(id)));
   const opts=Object.values(state.org.nodes).filter(x=>!banned.has(x.id));
-  const peopleOpts=Object.values(state.people).map(p=>({v:p.id,l:p.name}));
   const parentOpts=opts.map(x=>({v:x.id,l:x.name}));
   parentOpts.push({v:"__keep__",l:n.parentId===null?"（保持为根节点）":"（保持当前上级）"});
   if(n.parentId!==null) parentOpts.push({v:"__root__",l:"（提升为根节点）"});
@@ -1366,8 +1383,8 @@ function editNode(id){
     values:{name:n.name,note:n.note}, onSubmit:v=>{
       if(!v.name.trim()){ toast("名称不能为空",true); return false; }
       n.name=v.name.trim(); n.note=v.note;
-      const pid=$("#advPerson").value,par=$("#advParent").value;
-      n.personId=pid||null;
+      const personText=$("#advPerson").value,par=$("#advParent").value;
+      applyOrgPerson(n, n.personId, personText);
       if(par!=="__keep__" && par!==n.parentId){
         const newParent=par==="__root__"?null:par;
         if(n.parentId && state.org.nodes[n.parentId]) state.org.nodes[n.parentId].children=state.org.nodes[n.parentId].children.filter(c=>c!==id);
@@ -1379,21 +1396,19 @@ function editNode(id){
   });
   const extra=document.createElement("div");
   extra.className="form-grid"; extra.style.marginTop="12px"; extra.style.borderTop="1px solid #e5e7eb"; extra.style.paddingTop="12px";
-  extra.innerHTML='<div class="form-field"><label>负责人</label><select id="advPerson"><option value="">（无）</option>'+peopleOpts.map(o=>'<option value="'+esc(o.v)+'"'+(n.personId===o.v?" selected":"")+">"+esc(o.l)+"</option>").join("")+"</select></div>"+
+  extra.innerHTML='<div class="form-field"><label>负责人（可直接输入姓名）</label><input id="advPerson" type="text" value="'+esc(orgPersonName(n))+'"></div>'+
     '<div class="form-field"><label>上级节点 / 移动层级</label><select id="advParent">'+parentOpts.map(o=>'<option value="'+esc(o.v)+'"'+(o.v==="__keep__"?" selected":"")+">"+esc(o.l)+"</option>").join("")+"</select></div>";
   $("#modalBody").appendChild(extra);
-  enablePersonSearch($("#advPerson"));
+  enablePersonNameCombo($("#advPerson"));
 }
 function addChild(parentId){
-  openFormModal({title:"添加下级节点",fields:[["name","节点名称","text"],["note","备注","textarea"],["personId","负责人","select:"]],values:{},onSubmit:v=>{
+  openFormModal({title:"添加下级节点",fields:[["name","节点名称","text"],["note","备注","textarea"],["personText","负责人（可直接输入姓名）","text"]],values:{},onSubmit:v=>{
     if(!v.name.trim()){ toast("名称不能为空",true); return false; }
-    const id=newId("o"); state.org.nodes[id]={id,name:v.name.trim(),parentId:parentId,children:[],note:v.note,personId:v.personId||null};
+    const id=newId("o"); state.org.nodes[id]={id,name:v.name.trim(),parentId:parentId,children:[],note:v.note,personId:null,personName:""};
+    applyOrgPerson(state.org.nodes[id], null, v.personText);
     state.org.nodes[parentId].children.push(id); save(); render(); toast("已添加下级节点");
   }});
-  // 修复负责人下拉（空 select: 无选项）
-  const sel=$('#modalBody [data-key="personId"]');
-  if(sel) sel.innerHTML='<option value="">（无）</option>'+Object.values(state.people).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+"</option>").join("");
-  enablePersonSearch(sel);
+  enablePersonNameCombo($('#modalBody [data-key="personText"]'));
 }
 function addRoot(){
   openFormModal({title:"新建根节点",fields:[["name","节点名称","text"],["note","备注","textarea"]],values:{},onSubmit:v=>{
@@ -1422,28 +1437,27 @@ function addRelative(id,dir){
     toast("根节点没有同级，请用「上方新增」添加上级",true); return;
   }
   const titles={up:"上方新增（插入上级）",left:"左侧新增（同级在前）",right:"右侧新增（同级在后）"};
-  /* 与「下方增加」保持一致的弹窗：节点名称 / 备注 / 负责人（带搜索） */
-  openFormModal({title:titles[dir]||"新增节点",fields:[["name","节点名称","text"],["note","备注","textarea"],["personId","负责人","select:"]],values:{},onSubmit:v=>{
+  /* 与「下方增加」保持一致的弹窗：节点名称 / 备注 / 负责人（可直接输入姓名） */
+  openFormModal({title:titles[dir]||"新增节点",fields:[["name","节点名称","text"],["note","备注","textarea"],["personText","负责人（可直接输入姓名）","text"]],values:{},onSubmit:v=>{
     if(!v.name.trim()){ toast("名称不能为空",true); return false; }
     const nid=newId("o");
     if(dir==="up"){
       const oldParent=n.parentId;
-      state.org.nodes[nid]={id:nid,name:v.name.trim(),parentId:oldParent,children:[id],note:v.note,personId:v.personId||null};
+      state.org.nodes[nid]={id:nid,name:v.name.trim(),parentId:oldParent,children:[id],note:v.note,personId:null,personName:""};
       n.parentId=nid;
       if(oldParent&&state.org.nodes[oldParent]){
         const arr=state.org.nodes[oldParent].children,idx=arr.indexOf(id);
         if(idx<0) arr.push(nid); else arr.splice(idx,1,nid);
       } else state.org.rootId=nid;
     } else {
-      state.org.nodes[nid]={id:nid,name:v.name.trim(),parentId:n.parentId,children:[],note:v.note,personId:v.personId||null};
+      state.org.nodes[nid]={id:nid,name:v.name.trim(),parentId:n.parentId,children:[],note:v.note,personId:null,personName:""};
       const arr=state.org.nodes[n.parentId].children,idx=arr.indexOf(id);
       arr.splice(dir==="left"?(idx<0?0:idx):(idx<0?arr.length:idx+1),0,nid);
     }
+    applyOrgPerson(state.org.nodes[nid], null, v.personText);
     save(); render(); toast("已新增节点");
   }});
-  const sel=$('#modalBody [data-key="personId"]');
-  if(sel) sel.innerHTML='<option value="">（无）</option>'+Object.values(state.people).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+"</option>").join("");
-  if(sel) enablePersonSearch(sel);
+  enablePersonNameCombo($('#modalBody [data-key="personText"]'));
 }
 function deleteNode(id){
   const n=state.org.nodes[id]; if(!n) return;
@@ -2040,10 +2054,52 @@ function enablePersonSearch(sel){
     e.preventDefault(); const id=it.dataset.pid; pick(id?all().find(p=>p.id===id)||null:null);
   });
 }
+/* 可自由输入的负责人文本框：输入即筛选档案人员候选，点击候选填入姓名；也允许输入档案外的任意姓名 */
+function enablePersonNameCombo(input){
+  if(!input || input.dataset.nameCombo) return;
+  input.dataset.nameCombo="1";
+  input.classList.add("person-name-input");
+  input.placeholder="直接输入姓名，或从名单选择…";
+  const list=document.createElement("div"); list.className="person-combo-list"; document.body.appendChild(list);
+  const all=()=>Object.values(state.people);
+  const detail=p=>[p.dept,p.position,p.phone].filter(Boolean).join(" · ");
+  let shown=[],active=-1;
+  function paint(){
+    const kw=input.value.trim().toLowerCase();
+    shown=all().filter(p=>!kw||[p.name,p.dept,p.position,p.phone,p.email].some(v=>String(v||"").toLowerCase().includes(kw)));
+    if(active>=shown.length) active=-1;
+    list.innerHTML=(shown.length?shown.map((p,i)=>'<div class="person-combo-item'+(i===active?" active":"")+'" data-pname="'+esc(p.name)+'"><span>'+esc(p.name)+"</span><small>"+esc(detail(p))+"</small></div>").join(""):'<div class="person-combo-empty">无匹配人员，可直接输入姓名</div>');
+  }
+  function open(){
+    const r=input.getBoundingClientRect();
+    list.style.left=r.left+"px"; list.style.width=Math.max(r.width,220)+"px"; list.style.top=(r.bottom+3)+"px";
+    list.style.maxHeight=Math.max(120,Math.min(248,window.innerHeight-r.bottom-12))+"px";
+    list.style.display="block"; active=-1; paint();
+  }
+  function close(){ list.style.display="none"; }
+  function pick(name){ input.value=name; close(); }
+  input.addEventListener("focus",open);
+  input.addEventListener("input",()=>{ active=-1; open(); });
+  input.addEventListener("keydown",e=>{
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      e.preventDefault();
+      if(list.style.display!=="block"){ open(); return; }
+      active=e.key==="ArrowDown"?Math.min(active+1,shown.length-1):Math.max(active-1,0); paint();
+      const el=list.querySelector(".person-combo-item.active"); if(el&&el.scrollIntoView) el.scrollIntoView({block:"nearest"});
+    } else if(e.key==="Enter"){
+      if(list.style.display==="block"&&active>=0&&shown[active]){ e.preventDefault(); pick(shown[active].name); }
+      else close();
+    } else if(e.key==="Escape"){ close(); }
+  });
+  list.addEventListener("mousedown",e=>{
+    const it=e.target.closest("[data-pname]"); if(!it) return;
+    e.preventDefault(); pick(it.dataset.pname);
+  });
+}
 function hidePersonLists(){ document.querySelectorAll(".person-combo-list").forEach(l=>{ l.style.display="none"; }); }
 function clearPersonLists(){ document.querySelectorAll(".person-combo-list").forEach(l=>l.remove()); }
 document.addEventListener("mousedown",e=>{
-  if(e.target.closest(".person-combo")||e.target.closest(".person-combo-list")) return;
+  if(e.target.closest(".person-combo")||e.target.closest(".person-combo-list")||e.target.closest(".person-name-input")) return;
   hidePersonLists();
 });
 document.addEventListener("scroll",e=>{
@@ -2485,7 +2541,7 @@ function exportXLSX(handle){
   // Sheet3 组织架构
   const h3=["层级","节点名称","上级节点","负责人","备注"];
   const rows3=[];
-  const walk=(id,depth)=>{ const n=state.org.nodes[id]; if(!n) return; rows3.push([depth,n.name,n.parentId&&state.org.nodes[n.parentId]?state.org.nodes[n.parentId].name:"（根节点）",personName(n.personId),n.note||""]); (n.children||[]).forEach(c=>walk(c,depth+1)); };
+  const walk=(id,depth)=>{ const n=state.org.nodes[id]; if(!n) return; rows3.push([depth,n.name,n.parentId&&state.org.nodes[n.parentId]?state.org.nodes[n.parentId].name:"（根节点）",orgPersonName(n),n.note||""]); (n.children||[]).forEach(c=>walk(c,depth+1)); };
   if(state.org.nodes[state.org.rootId]) walk(state.org.rootId,1);
   const ws3=XLSX.utils.aoa_to_sheet([h3].concat(rows3));
   ws3["!cols"]=[{wch:8},{wch:22},{wch:22},{wch:14},{wch:35}];
