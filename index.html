@@ -769,8 +769,11 @@ function renderDrawer(){
     $("#drawerSave").onclick=()=>{
       const values={}; $("#drawerBody").querySelectorAll("[data-pkey]").forEach(el=>values[el.dataset.pkey]=el.value);
       if(!values.name.trim()){ toast("姓名不能为空",true); return; }
+      const isNew=!p;
       if(p){ Object.assign(p,values); } else { const np=Object.assign({id:newId("p")},values); state.people[np.id]=np; drawerState.id=np.id; }
-      save(); drawerState.edit=false; renderDrawer(); render(); toast("已保存");
+      save(); render();
+      if(isNew){ closeDrawer(); } else { drawerState.edit=false; renderDrawer(); }
+      toast("已保存");
     };
   } else {
     $("#drawerBody").innerHTML=PERSON_FIELDS.map(f=>'<div class="field-view"><div class="k">'+esc(f[1])+'</div><div class="v">'+esc(p[f[0]]||"—")+"</div></div>").join("")+
