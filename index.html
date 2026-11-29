@@ -447,6 +447,114 @@ const fmtDate = iso => { if(!iso) return "未知"; const d=new Date(iso); return
 function toast(msg, err){ const t=document.createElement("div"); t.className="toast"+(err?" err":""); t.textContent=msg; $("#toastBox").appendChild(t); setTimeout(()=>t.remove(),2600); }
 function downloadBlob(blob, filename){ const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1500); }
 
+/* ==================== 0.5 IndexedDB 附件存储 ==================== */
+const IDB_NAME="org_people_tool_files", IDB_STORE="files";
+let idbPromise=null;
+function idbOpen(){
+  if(!window.indexedDB) return Promise.reject(new Error("当前浏览器不支持 IndexedDB"));
+  if(idbPromise) return idbPromise;
+  idbPromise=new Promise((resolve,reject)=>{
+    const req=indexedDB.open(IDB_NAME,1);
+    req.onupgradeneeded=()=>{ const db=req.result; if(!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE,{keyPath:"id"}); };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error||new Error("无法打开附件数据库"));
+  });
+  return idbPromise;
+}
+function idbPut(rec){
+  return idbOpen().then(db=>new Promise((resolve,reject)=>{
+    const tx=db.transaction(IDB_STORE,"readwrite"); tx.objectStore(IDB_STORE).put(rec);
+    tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error||new Error("写入附件失败"));
+  }));
+}
+function idbGet(id){
+  return idbOpen().then(db=>new Promise((resolve,reject)=>{
+    const req=db.transaction(IDB_STORE,"readonly").objectStore(IDB_STORE).get(id);
+    req.onsuccess=()=>resolve(req.result?req.result.blob:null); req.onerror=()=>reject(req.error||new Error("读取附件失败"));
+  }));
+}
+function idbClear(){
+  return idbOpen().then(db=>new Promise((resolve,reject)=>{
+    const tx=db.transaction(IDB_STORE,"readwrite"); tx.objectStore(IDB_STORE).clear();
+    tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error||new Error("清空附件失败"));
+  }));
+}
+function blobToDataURL(blob){
+  return new Promise((resolve,reject)=>{ const r=new FileReader(); r.onload=()=>resolve(r.result); r.onerror=()=>reject(r.error||new Error("读取文件失败")); r.readAsDataURL(blob); });
+}
+function dataURLToBlob(data){
+  const parts=String(data||"").split(","); if(parts.length<2) return new Blob([]);
+  const mime=(parts[0].match(/:(.*?);/)||[])[1]||"application/octet-stream";
+  const bin=atob(parts[1]), arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+  return new Blob([arr],{type:mime});
+}
+function eachAttachment(root,fn){
+  Object.values(root.projects||{}).forEach(pr=>(pr.products||[]).forEach(pd=>(pd.materials||[]).forEach(m=>{ if(m.attachment) fn(m,"attachment"); })));
+  (root.quotes||[]).forEach(q=>{ if(q.attachment) fn(q,"attachment"); });
+  (root.samples||[]).forEach(s=>{ if(s.attachment) fn(s,"attachment"); });
+}
+function findAttachmentById(id){
+  let found=null; eachAttachment(state,(o,k)=>{ if(o[k]&&o[k].id===id) found=o[k]; }); return found;
+}
+function makePendingFile(f){ return {kind:"new",file:f,name:f.name||"附件",size:f.size,mime:f.type||"application/octet-stream",url:URL.createObjectURL(f)}; }
+function releasePendingFile(p){ if(p&&p.kind==="new"&&p.url) URL.revokeObjectURL(p.url); }
+function pendingAttHTML(p,clearId,emptyText){
+  if(!p) return '<div class="muted" style="font-size:12px;margin-top:6px">'+esc(emptyText||"暂无附件（附件大小不限，建议定期导出 JSON 备份）")+"</div>";
+  let href="#",attrs="";
+  if(p.kind==="new"&&p.url){ href=p.url; attrs=' download="'+esc(p.name)+'"'; }
+  else if(p.data){ href=p.data; attrs=' download="'+esc(p.name)+'"'; }
+  else if(p.id){ attrs=' data-att-download="'+esc(p.id)+'"'; }
+  else return '<div class="muted" style="font-size:12px;margin-top:6px">附件信息不完整</div>';
+  return '<div style="font-size:12px;margin-top:6px">已选附件：<a class="attach-link" href="'+esc(href)+'"'+attrs+">"+esc(p.name||"附件")+'</a> <button type="button" class="btn btn-sm" id="'+esc(clearId)+'">移除</button></div>';
+}
+function attLinkHTML(a){
+  if(!a) return "—";
+  const label=esc(trunc(a.name||"附件",18));
+  if(a.id) return '<a class="attach-link" href="#" data-att-download="'+esc(a.id)+'" title="'+esc(a.name||"")+'">📎 '+label+"</a>";
+  if(a.data) return '<a class="attach-link" href="'+esc(a.data)+'" download="'+esc(a.name||"附件")+'">📎 '+label+"</a>";
+  return "—";
+}
+async function saveAttachmentFromBlob(blob,name,mime){
+  const id=newId("f"), type=mime||blob.type||"application/octet-stream";
+  await idbPut({id,name:name||"附件",mime:type,size:blob.size,blob});
+  return {id,name:name||"附件",mime:type,size:blob.size};
+}
+async function attachmentFromPending(p){
+  if(!p) return null;
+  if(p.kind!=="new") return p;
+  try{
+    const ref=await saveAttachmentFromBlob(p.file,p.name,p.mime); releasePendingFile(p); return ref;
+  }catch(e){
+    const data=await blobToDataURL(p.file); releasePendingFile(p);
+    toast("本地附件数据库不可用，已退回浏览器存储",true);
+    return {name:p.name,data:data};
+  }
+}
+async function migrateLegacyAttachments(){
+  const jobs=[];
+  eachAttachment(state,(o,k)=>{
+    const a=o[k];
+    if(a && a.data && !a.id) jobs.push((async()=>{
+      try{ o[k]=await saveAttachmentFromBlob(dataURLToBlob(a.data),a.name); }catch(e){ }
+    })());
+  });
+  if(!jobs.length) return;
+  await Promise.all(jobs); save(); render(); toast("已迁移 "+jobs.length+" 个旧附件到本地数据库");
+}
+async function downloadAttachmentById(id){
+  const att=findAttachmentById(id); if(!att) return;
+  try{
+    const blob=att.id?await idbGet(id):dataURLToBlob(att.data);
+    if(!blob){ toast("附件数据未找到",true); return; }
+    downloadBlob(blob,att.name||"附件");
+  }catch(e){ toast("附件打开失败："+(e.message||e),true); }
+}
+document.addEventListener("click",e=>{
+  const el=e.target.closest("[data-att-download]"); if(!el) return;
+  e.preventDefault(); downloadAttachmentById(el.dataset.attDownload);
+});
+
 /* ==================== 1. 状态与存储 ==================== */
 function demoState(){
   const people={};
@@ -663,7 +771,14 @@ $("#modalFoot").addEventListener("click",e=>{
   if(b.dataset.modal==="cancel"){ closeModal(); return; }
   if(b.dataset.modal==="ok"){
     const values={}; $("#modalBody").querySelectorAll("[data-key]").forEach(el=>{ if(!el.dataset.noValue) values[el.dataset.key]=el.value; });
-    if(modalSubmit && modalSubmit(values)===false) return;
+    let r;
+    try{ r=modalSubmit ? modalSubmit(values) : undefined; }catch(err){ toast("保存失败："+(err.message||err),true); return; }
+    if(r===false) return;
+    if(r && typeof r.then==="function"){
+      b.disabled=true;
+      r.then(ok=>{ if(ok!==false) closeModal(); }).catch(err=>{ toast("保存失败："+(err.message||err),true); }).finally(()=>{ b.disabled=false; });
+      return;
+    }
     closeModal(); return;
   }
   if(b.dataset.extra!=null){ const btn=$("#modalFoot").querySelectorAll("[data-extra]")[Number(b.dataset.extra)]; if(btn && btn._fn) btn._fn(); }
@@ -1346,7 +1461,7 @@ document.addEventListener("click",e=>{
 function prStatusCls(s){ return s==="已完成"?"status-done":s==="进行中"?"status-doing":s==="评估中"?"status-eval":"status-wait"; }
 function materialRows(prId,pd){
   const list=(pd.materials||[]).map((m,i)=>'<div class="mat-line"><span><b>'+esc(m.brand||"—")+"</b> · "+esc(m.model||"—")+(m.usage?' <span class="muted">单机用量 '+esc(m.usage)+"</span>":"")+(m.note?' <span class="muted">'+esc(trunc(m.note,22))+"</span>":"")+
-    (m.attachment&&m.attachment.data?' <a class="attach-link" href="'+esc(m.attachment.data)+'" download="'+esc(m.attachment.name||"附件")+'">📎 '+esc(trunc(m.attachment.name||"附件",16))+"</a>":"")+"</span>"+
+    (m.attachment?" "+attLinkHTML(m.attachment):"")+"</span>"+
     '<button class="btn-icon" data-edit-mat="'+esc(prId)+"|"+esc(pd.id)+"|"+i+'" title="编辑物料">✎</button><button class="btn-icon" data-del-mat="'+esc(prId)+"|"+esc(pd.id)+"|"+i+'" title="删除物料">🗑</button></div>').join("");
   return list||'<div class="muted" style="padding:4px 0">暂无物料</div>';
 }
@@ -1400,8 +1515,8 @@ function addMember(prId){
 let pendingMatFile=null;
 function renderMatAttachInfo(){
   const box=$("#matAttachInfo"); if(!box) return;
-  box.innerHTML=pendingMatFile&&pendingMatFile.data?'<div style="font-size:12px;margin-top:6px">已选附件：<a href="'+esc(pendingMatFile.data)+'" download="'+esc(pendingMatFile.name)+'">'+esc(pendingMatFile.name)+"</a> <button type=\"button\" class=\"btn btn-sm\" id=\"clearMatFile\">移除</button></div>":'<div class="muted" style="font-size:12px;margin-top:6px">暂无附件（附件大小不限；文件仅保存在本机浏览器，容量受浏览器限制）</div>';
-  const btn=$("#clearMatFile"); if(btn) btn.onclick=()=>{ pendingMatFile=null; const f=$('#modalBody [data-key="attachment"]'); if(f) f.value=""; renderMatAttachInfo(); };
+  box.innerHTML=pendingAttHTML(pendingMatFile,"clearMatFile");
+  const btn=$("#clearMatFile"); if(btn) btn.onclick=()=>{ releasePendingFile(pendingMatFile); pendingMatFile=null; const f=$('#modalBody [data-key="attachment"]'); if(f) f.value=""; renderMatAttachInfo(); };
 }
 function editMaterial(prId,pdId,idx){
   const pr=state.projects[prId],pd=pr&&pr.products.find(x=>x.id===pdId); if(!pd) return;
@@ -1411,9 +1526,10 @@ function editMaterial(prId,pdId,idx){
   pendingMatFile=m&&m.attachment?m.attachment:null;
   openFormModal({title:m?"编辑物料":"添加物料",
     fields:[["brand","物料品牌","select:"+brandOpts.join(",")],["model","产品型号","text"],["usage","单机用量","text"],["note","备注","textarea"],["attachment","上传附件","file"]],
-    values:m||{},onSubmit:v=>{
+    values:m||{},onSubmit:async v=>{
       if(!v.brand.trim()&&!v.model.trim()){ toast("品牌或型号至少填一项",true); return false; }
-      const data={brand:v.brand.trim(),model:v.model.trim(),usage:v.usage.trim(),note:v.note,attachment:pendingMatFile};
+      const attachment=await attachmentFromPending(pendingMatFile);
+      const data={brand:v.brand.trim(),model:v.model.trim(),usage:v.usage.trim(),note:v.note,attachment:attachment};
       if(m) pd.materials[idx]=data; else pd.materials.push(data);
       save(); render(); toast("已保存物料");
     },submitText:m?"保存":"添加"});
@@ -1421,7 +1537,7 @@ function editMaterial(prId,pdId,idx){
   const fileInput=$('#modalBody [data-key="attachment"]');
   if(fileInput) fileInput.addEventListener("change",e=>{
     const f=e.target.files[0]; if(!f) return;
-    const rd=new FileReader(); rd.onload=()=>{ pendingMatFile={name:f.name,data:rd.result}; renderMatAttachInfo(); }; rd.readAsDataURL(f);
+    releasePendingFile(pendingMatFile); pendingMatFile=makePendingFile(f); renderMatAttachInfo();
   });
 }
 $("#projectList").addEventListener("click",e=>{
@@ -1551,7 +1667,7 @@ const BIZ_COLS={
     {k:"monthlyQty",label:"预估月用量",v:x=>x.monthlyQty||"",c:x=>esc(x.monthlyQty||"—")},
     {k:"price",label:"单价",v:x=>x.price||"",c:x=>esc(x.price||"—")},
     {k:"amount",label:"总价",v:x=>x.amount||"",c:x=>"<b>"+esc(x.amount||"—")+"</b>"},
-    {k:"attachment",label:"附件",v:x=>x.attachment&&x.attachment.name||"",c:x=>x.attachment&&x.attachment.name?'<a class="attach-link" href="'+esc(x.attachment.data)+'" download="'+esc(x.attachment.name)+'">'+esc(trunc(x.attachment.name,18))+"</a>":"—"},
+    {k:"attachment",label:"附件",v:x=>x.attachment&&x.attachment.name||"",c:x=>attLinkHTML(x.attachment)},
     {k:"status",label:"状态",v:x=>x.status||"",c:x=>'<span class="status '+bizStatusCls(x.status)+'">'+esc(x.status)+"</span>"},
     {k:"note",label:"备注",v:x=>x.note||"",c:x=>esc(trunc(x.note||"—",22))}
   ],
@@ -1563,7 +1679,7 @@ const BIZ_COLS={
     {k:"usage",label:"单机用量",v:x=>x.usage||"",c:x=>esc(x.usage||"—")},
     {k:"qty",label:"送样数量",v:x=>x.qty||"",c:x=>esc(x.qty||"—")},
     {k:"person",label:"送样负责人",v:x=>personName(x.personId),c:x=>personChip(x.personId)},
-    {k:"attachment",label:"附件",v:x=>x.attachment&&x.attachment.name||"",c:x=>x.attachment&&x.attachment.name?'<a class="attach-link" href="'+esc(x.attachment.data)+'" download="'+esc(x.attachment.name)+'">'+esc(trunc(x.attachment.name,18))+"</a>":"—"},
+    {k:"attachment",label:"附件",v:x=>x.attachment&&x.attachment.name||"",c:x=>attLinkHTML(x.attachment)},
     {k:"status",label:"状态",v:x=>x.status||"",c:x=>'<span class="status '+bizStatusCls(x.status)+'" data-sample-status="'+esc(x.id)+'" title="双击切换状态">'+esc(x.status)+"</span>"},
     {k:"note",label:"备注",v:x=>x.note||"",c:x=>esc(trunc(x.note||"—",22))}
   ],
@@ -1684,17 +1800,18 @@ const SAMPLE_FIELDS=[["date","送样日期","date"],["customer","客户","text"]
 let pendingQuoteFile=null;
 function renderQuoteAttach(){
   const box=$("#quoteAttachInfo"); if(!box) return;
-  box.innerHTML=pendingQuoteFile&&pendingQuoteFile.data?'<div style="font-size:12px;margin-top:6px">已选附件：<a class="attach-link" href="'+esc(pendingQuoteFile.data)+'" download="'+esc(pendingQuoteFile.name)+'">'+esc(pendingQuoteFile.name)+'</a> <button type="button" class="btn btn-sm" id="clearQuoteFile">移除</button></div>':'<div class="muted" style="font-size:12px;margin-top:6px">暂无附件（附件大小不限；文件仅保存在本机浏览器，容量受浏览器限制）</div>';
-  const btn=$("#clearQuoteFile"); if(btn) btn.onclick=()=>{ pendingQuoteFile=null; const f=$('#modalBody [data-key="attachment"]'); if(f) f.value=""; renderQuoteAttach(); };
+  box.innerHTML=pendingAttHTML(pendingQuoteFile,"clearQuoteFile");
+  const btn=$("#clearQuoteFile"); if(btn) btn.onclick=()=>{ releasePendingFile(pendingQuoteFile); pendingQuoteFile=null; const f=$('#modalBody [data-key="attachment"]'); if(f) f.value=""; renderQuoteAttach(); };
 }
 function editQuote(id){
   const q=id?state.quotes.find(x=>x.id===id):null;
   pendingQuoteFile=q&&q.attachment?q.attachment:null;
-  openFormModal({title:q?"编辑报价":"新增报价",fields:QUOTE_FIELDS,values:q||{date:dateStr().replace(/(\d{4})(\d{2})(\d{2})/,"$1-$2-$3"),status:"待报价"},onSubmit:v=>{
+  openFormModal({title:q?"编辑报价":"新增报价",fields:QUOTE_FIELDS,values:q||{date:dateStr().replace(/(\d{4})(\d{2})(\d{2})/,"$1-$2-$3"),status:"待报价"},onSubmit:async v=>{
     if(!v.customer.trim()){ toast("客户不能为空",true); return false; }
     const mat=materialByLabel(v.brand+" / "+v.model,v.projectId);
     const amount=(Number(v.monthlyQty)||0)*(Number(v.price)||0);
-    const data={date:v.date,customer:v.customer.trim(),projectId:v.projectId||"",productId:mat?mat.productId:"",brand:v.brand.trim(),model:v.model.trim(),usage:v.usage.trim(),contact:v.contact.trim(),monthlyQty:v.monthlyQty.trim(),price:v.price.trim(),amount:amount?amount.toFixed(2):"",status:v.status,note:v.note,attachment:pendingQuoteFile};
+    const attachment=await attachmentFromPending(pendingQuoteFile);
+    const data={date:v.date,customer:v.customer.trim(),projectId:v.projectId||"",productId:mat?mat.productId:"",brand:v.brand.trim(),model:v.model.trim(),usage:v.usage.trim(),contact:v.contact.trim(),monthlyQty:v.monthlyQty.trim(),price:v.price.trim(),amount:amount?amount.toFixed(2):"",status:v.status,note:v.note,attachment:attachment};
     if(q) Object.assign(q,data); else state.quotes.push(Object.assign({id:newId("q")},data));
     save(); render(); toast(q?"已保存报价":"已新增报价");
   },submitText:q?"保存":"新增"});
@@ -1704,7 +1821,7 @@ function editQuote(id){
   const fileInput=$('#modalBody [data-key="attachment"]');
   if(fileInput) fileInput.addEventListener("change",e=>{
     const f=e.target.files[0]; if(!f) return;
-    const rd=new FileReader(); rd.onload=()=>{ pendingQuoteFile={name:f.name,data:rd.result}; renderQuoteAttach(); }; rd.readAsDataURL(f);
+    releasePendingFile(pendingQuoteFile); pendingQuoteFile=makePendingFile(f); renderQuoteAttach();
   });
 }
 function renderQuotes(){
@@ -1717,16 +1834,17 @@ function renderQuotes(){
 let pendingSampleFile=null;
 function renderSampleAttach(){
   const box=$("#sampleAttachInfo"); if(!box) return;
-  box.innerHTML=pendingSampleFile&&pendingSampleFile.data?'<div style="font-size:12px;margin-top:6px">已选附件：<a class="attach-link" href="'+esc(pendingSampleFile.data)+'" download="'+esc(pendingSampleFile.name)+'">'+esc(pendingSampleFile.name)+'</a> <button type="button" class="btn btn-sm" id="clearSampleFile">移除</button></div>':'<div class="muted" style="font-size:12px;margin-top:6px">暂无附件（附件大小不限；文件仅保存在本机浏览器，容量受浏览器限制）</div>';
-  const btn=$("#clearSampleFile"); if(btn) btn.onclick=()=>{ pendingSampleFile=null; const f=$('#modalBody [data-key="attachment"]'); if(f) f.value=""; renderSampleAttach(); };
+  box.innerHTML=pendingAttHTML(pendingSampleFile,"clearSampleFile");
+  const btn=$("#clearSampleFile"); if(btn) btn.onclick=()=>{ releasePendingFile(pendingSampleFile); pendingSampleFile=null; const f=$('#modalBody [data-key="attachment"]'); if(f) f.value=""; renderSampleAttach(); };
 }
 function editSample(id){
   const s=id?state.samples.find(x=>x.id===id):null;
   pendingSampleFile=s&&s.attachment?s.attachment:null;
-  openFormModal({title:s?"编辑送样":"新增送样",fields:SAMPLE_FIELDS,values:s||{date:dateStr().replace(/(\d{4})(\d{2})(\d{2})/,"$1-$2-$3"),status:"已申请"},onSubmit:v=>{
+  openFormModal({title:s?"编辑送样":"新增送样",fields:SAMPLE_FIELDS,values:s||{date:dateStr().replace(/(\d{4})(\d{2})(\d{2})/,"$1-$2-$3"),status:"已申请"},onSubmit:async v=>{
     if(!v.customer.trim()){ toast("客户不能为空",true); return false; }
     const mat=materialByLabel(v.material.trim(),v.projectId);
-    const data={date:v.date,customer:v.customer.trim(),projectId:v.projectId||"",productId:mat?mat.productId:"",material:v.material.trim(),brand:mat?mat.brand:"",model:mat?mat.model:"",materialIdx:mat?mat.idx:null,usage:v.usage.trim(),qty:v.qty.trim(),personId:v.personId,status:v.status,note:v.note,attachment:pendingSampleFile};
+    const attachment=await attachmentFromPending(pendingSampleFile);
+    const data={date:v.date,customer:v.customer.trim(),projectId:v.projectId||"",productId:mat?mat.productId:"",material:v.material.trim(),brand:mat?mat.brand:"",model:mat?mat.model:"",materialIdx:mat?mat.idx:null,usage:v.usage.trim(),qty:v.qty.trim(),personId:v.personId,status:v.status,note:v.note,attachment:attachment};
     if(s) Object.assign(s,data); else state.samples.push(Object.assign({id:newId("s")},data));
     save(); render(); toast(s?"已保存送样":"已新增送样");
   },submitText:s?"保存":"新增"});
@@ -1737,7 +1855,7 @@ function editSample(id){
   const fileInput=$('#modalBody [data-key="attachment"]');
   if(fileInput) fileInput.addEventListener("change",e=>{
     const f=e.target.files[0]; if(!f) return;
-    const rd=new FileReader(); rd.onload=()=>{ pendingSampleFile={name:f.name,data:rd.result}; renderSampleAttach(); }; rd.readAsDataURL(f);
+    releasePendingFile(pendingSampleFile); pendingSampleFile=makePendingFile(f); renderSampleAttach();
   });
 }
 function renderSamples(){
@@ -1980,16 +2098,26 @@ $("#exportMenu").addEventListener("click",async e=>{
   }
   if(act==="png") exportPNG(handle);
   else if(act==="xlsx") exportXLSX(handle);
-  else if(act==="json") exportJSON(handle);
+  else if(act==="json") await exportJSON(handle);
   else if(act==="import") $("#importFile").click();
   else if(act==="clear") clearAll();
 });
-function exportJSON(handle){
+async function exportJSON(handle){
   state.meta.lastBackupAt=new Date().toISOString(); save();
+  const out=JSON.parse(JSON.stringify(state)), map={}, jobs=[];
+  eachAttachment(out,(o,k)=>{
+    const a=o[k]; if(!a) return;
+    if(a.id) jobs.push(idbGet(a.id).then(async blob=>{
+      if(blob) map[a.id]={name:a.name||"附件",mime:a.mime||blob.type,size:a.size||blob.size,data:await blobToDataURL(blob)};
+    }).catch(()=>{}));
+    else if(a.data) map["legacy_"+Math.random().toString(36).slice(2)]={name:a.name||"附件",data:a.data};
+  });
+  await Promise.all(jobs);
+  out._attachments=map;
   const name="组织人事数据备份_"+dateStr()+".json";
-  const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json;charset=utf-8"});
+  const blob=new Blob([JSON.stringify(out,null,2)],{type:"application/json;charset=utf-8"});
   if(handle) writeToHandle(handle,blob,name);
-  else { downloadBlob(blob,name); toast("备份已下载，请妥善保管"); }
+  else { downloadBlob(blob,name); toast("备份已下载（含附件），请妥善保管"); }
 }
 $("#importFile").addEventListener("change",e=>{
   const f=e.target.files[0]; if(!f) return;
@@ -1998,7 +2126,18 @@ $("#importFile").addEventListener("change",e=>{
     let d; try{ d=JSON.parse(rd.result); }catch(err){ toast("文件不是有效的 JSON",true); return; }
     if(!validState(d)){ toast("数据结构不符合要求，未导入",true); return; }
     openChoice("恢复数据","将用备份文件覆盖当前全部数据，确定继续？建议先导出当前数据备份。",[
-      {label:"取消"},{label:"确认覆盖",cls:"btn-primary",onClick:()=>{ state=normalize(d); save(); closeDrawer(); render(); toast("数据已恢复"); }}
+      {label:"取消"},{label:"确认覆盖",cls:"btn-primary",onClick:async ()=>{
+        try{
+          state=normalize(d);
+          const map=d._attachments||{};
+          await Promise.all(Object.keys(map).map(id=>{
+            const a=map[id]||{}, blob=dataURLToBlob(a.data);
+            return idbPut({id:id,name:a.name||"附件",mime:a.mime||blob.type||"application/octet-stream",size:a.size||blob.size,blob:blob}).catch(()=>{});
+          }));
+          delete state._attachments;
+          save(); closeDrawer(); render(); migrateLegacyAttachments(); toast("数据已恢复（含附件）");
+        }catch(err){ toast("恢复失败："+(err.message||err),true); }
+      }}
     ]);
   };
   rd.readAsText(f); e.target.value="";
@@ -2007,7 +2146,7 @@ function clearAll(){
   openChoice("清空全部数据","将删除浏览器中保存的全部组织、项目和人员数据（不可撤销）。建议先导出 JSON 备份。确定清空？",[
     {label:"取消"},{label:"确认清空",cls:"btn-danger",onClick:()=>{
       state={meta:{version:2,updatedAt:new Date().toISOString(),idCounter:0,lastBackupAt:null,tabOrder:(state.meta.tabOrder||DEFAULT_TAB_ORDER).slice(),quoteCols:[],sampleCols:[],followupCols:[]},org:{rootId:"",nodes:{}},people:{},projects:{},quotes:[],samples:[],followups:[],todos:[]};
-      localStorage.removeItem(STORE_KEY); save(); closeDrawer(); layoutData=null; render(); toast("数据已清空");
+      localStorage.removeItem(STORE_KEY); idbClear().catch(()=>{}); save(); closeDrawer(); layoutData=null; render(); toast("数据已清空（含本地附件）");
     }}
   ]);
 }
@@ -2112,6 +2251,7 @@ state=load();
 updateBackupHint();
 applyTabOrder();
 switchTab("org");
+migrateLegacyAttachments();
 window.addEventListener("resize",()=>{ if(currentTab==="org") fitGraph(); });
 </script>
 </body>
