@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.18 | 2026-11-30 | Add expand status bar and conditional minimap to org canvas |
 | v1.0.17 | 2026-11-30 | Fold button moved to node bottom, hover-only, border color |
 | v1.0.16 | 2026-11-30 | Org chart collapsible branches with auto layout on expand |
 | v1.0.15 | 2026-11-30 | Gender options kept male and female only |
