@@ -416,7 +416,10 @@ const NS = "http://www.w3.org/2000/svg";
 const DEFAULT_TAB_ORDER = ["people","org","project","quote","sample","followup","todo"];
 const TAB_LABELS = {people:"人员档案",org:"组织架构",project:"项目信息",quote:"报价明细",sample:"送样明细",followup:"跟进进度",todo:"其它待办"};
 const BRANDS = ["矽力杰","南芯","国民技术","华润微","英集芯","韦尔","聚鼎"];
-const DEPTS = ["采购部","研发部","市场销售部","生产部","品质部","财务部","其它"];
+const DEPTS = ["采购部","研发部","销售部","生产部","品质部","财务部","其它"];
+/* 旧版本数据迁移：市场销售部 -> 销售部 */
+const LEGACY_DEPT_MAP = {"市场销售部":"销售部"};
+const migrateDept = v => LEGACY_DEPT_MAP[v] || v;
 const NODE_W = 180, NODE_H = 84, GAP_X = 220, LEVEL_H = 140, PAD = 60;
 const PERSON_FIELDS = [
   ["name","姓名","text"],["gender","性别","select:男,女,其他"],["dept","部门","combo:"],["position","职位","text"],["hometown","籍贯","text"],
@@ -445,7 +448,7 @@ function downloadBlob(blob, filename){ const url=URL.createObjectURL(blob); cons
 function demoState(){
   const people={};
   const mk=(id,name,gender,hometown,phone,birthday,dept,position)=>{ people[id]={id,name,gender,dept,position,hometown,resume:"",phone,email:"",address:"",birthday,hobbies:"",spouse:"",kids:"",parents:"",other:""}; };
-  mk("p_1","张伟","男","广东深圳","13800000001","1985-04-12","市场销售部","销售主管");
+  mk("p_1","张伟","男","广东深圳","13800000001","1985-04-12","销售部","销售主管");
   mk("p_2","李娜","女","湖南长沙","13800000002","1990-08-23","研发部","软件工程师");
   mk("p_3","王强","男","四川成都","13800000003","1988-11-05","研发部","硬件工程师");
   mk("p_4","陈静","女","江苏南京","13800000004","1992-02-17","采购部","采购专员");
@@ -456,14 +459,14 @@ function demoState(){
     org:{rootId:"o_1",nodes:{
       o_1:{id:"o_1",name:"示例科技有限公司",parentId:null,children:["o_2","o_3","o_4"],note:"示例数据：请按实际情况修改或清空",personId:"p_1"},
       o_2:{id:"o_2",name:"研发部",parentId:"o_1",children:["o_5","o_6"],note:"",personId:"p_2"},
-      o_3:{id:"o_3",name:"市场销售部",parentId:"o_1",children:[],note:"",personId:"p_1"},
+      o_3:{id:"o_3",name:"销售部",parentId:"o_1",children:[],note:"",personId:"p_1"},
       o_4:{id:"o_4",name:"采购部",parentId:"o_1",children:[],note:"",personId:"p_4"},
       o_5:{id:"o_5",name:"软件组",parentId:"o_2",children:[],note:"",personId:"p_2"},
       o_6:{id:"o_6",name:"硬件组",parentId:"o_2",children:[],note:"",personId:"p_3"}
     }},
     people,
     projects:{
-      pr_1:{id:"pr_1",name:"示例项目：智能充电器",note:"示例数据",status:"进行中",progress:65,planDate:"2026-11-01",dueDate:"2026-12-20",members:[{personId:"p_1",dept:"市场销售部"},{personId:"p_2",dept:"研发部"}],products:[
+      pr_1:{id:"pr_1",name:"示例项目：智能充电器",note:"示例数据",status:"进行中",progress:65,planDate:"2026-11-01",dueDate:"2026-12-20",members:[{personId:"p_1",dept:"销售部"},{personId:"p_2",dept:"研发部"}],products:[
         {id:"pd_1",name:"65W 氮化镓充电器",note:"",roles:{software:["p_2"],hardware:["p_3"],manager:["p_1"],purchasing:["p_4"]},materials:[{brand:"矽力杰",model:"SYxxxx",usage:"1",note:"示例型号，需查 datasheet 确认",attachment:null}]},
         {id:"pd_2",name:"20W 小家电适配器",note:"",roles:{software:[],hardware:["p_3"],manager:["p_1"],purchasing:[]},materials:[]}
       ]},
@@ -500,13 +503,14 @@ function normalize(d){
     } else savedOrder.push(k);
   });
   d.meta.tabOrder=savedOrder;
-  Object.values(d.org.nodes).forEach(n=>{ n.children=n.children||[]; n.note=n.note||""; n.personId=n.personId||null; if(typeof n.x!=="number"||typeof n.y!=="number"){ delete n.x; delete n.y; } });
-  Object.values(d.people).forEach(p=>PERSON_FIELDS.forEach(f=>{ if(p[f[0]]==null) p[f[0]]=""; }));
+  Object.values(d.org.nodes).forEach(n=>{ n.children=n.children||[]; n.note=n.note||""; n.personId=n.personId||null; if(typeof n.x!=="number"||typeof n.y!=="number"){ delete n.x; delete n.y; } if(n.name) n.name=migrateDept(n.name); });
+  Object.values(d.people).forEach(p=>{ PERSON_FIELDS.forEach(f=>{ if(p[f[0]]==null) p[f[0]]=""; }); if(p.dept) p.dept=migrateDept(p.dept); });
   Object.values(d.projects).forEach(pr=>{
     pr.products=pr.products||[]; pr.note=pr.note||"";
     pr.status=pr.status||"未开始"; pr.progress=Math.max(0,Math.min(100,Number(pr.progress)||0));
     pr.planDate=pr.planDate||""; pr.dueDate=pr.dueDate||"";
     pr.members=Array.isArray(pr.members)?pr.members.map(m=>typeof m==="string"?{personId:m,dept:"未分类"}:{personId:m.personId||"",dept:m.dept||"未分类"}).filter(m=>d.people[m.personId]):[];
+    pr.members.forEach(m=>{ if(m.dept) m.dept=migrateDept(m.dept); });
     pr.products.forEach(pd=>{ pd.roles=pd.roles||{}; ROLES.forEach(r=>{ const v=pd.roles[r[0]]; pd.roles[r[0]]=Array.isArray(v)?v.filter(id=>d.people[id]):(v&&d.people[v]?[v]:[]); }); pd.materials=Array.isArray(pd.materials)?pd.materials:[]; pd.materials.forEach(m=>{ m.brand=m.brand||""; m.model=m.model||""; m.usage=m.usage==null?"":String(m.usage); m.note=m.note||""; m.attachment=m.attachment||null; }); });
   });
   d.quotes=Array.isArray(d.quotes)?d.quotes:[];
