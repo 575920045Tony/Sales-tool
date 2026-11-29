@@ -219,6 +219,16 @@ th.people-filter:hover{color:var(--primary);background:var(--primary-soft)}
 .form-field input,.form-field select,.form-field textarea{border:1px solid #d8dee9;border-radius:7px;padding:8px 10px;width:100%;background:#fff;color:var(--text)}
 .form-field textarea{min-height:70px;resize:vertical}
 .form-field input:focus,.form-field select:focus,.form-field textarea:focus{outline:2px solid #bfdbfe;border-color:var(--primary)}
+.person-native-select{display:none!important}
+.person-combo{position:relative}
+.person-combo .person-combo-input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d8dee9;border-radius:7px;background:#fff;color:var(--text);font-size:13px}
+.person-combo .person-combo-input:focus{outline:2px solid #bfdbfe;border-color:var(--primary)}
+.person-combo-list{display:none;position:fixed;z-index:120;max-height:248px;overflow:auto;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 12px 28px rgba(15,23,42,.16)}
+.person-combo-item{display:flex;align-items:center;gap:10px;padding:7px 10px;cursor:pointer;font-size:13px;color:var(--text)}
+.person-combo-item:hover,.person-combo-item.active{background:#eff6ff}
+.person-combo-item span{white-space:nowrap;flex:none}
+.person-combo-item small{color:#64748b;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;text-align:right}
+.person-combo-empty{padding:10px;color:#64748b;font-size:12px}
 .modal-msg{color:#475569;line-height:1.8;white-space:pre-wrap}
 .modal.wide{width:min(940px,96vw)}
 .import-tip{font-size:12px;color:var(--muted);line-height:1.8;margin:0 0 12px}
@@ -404,7 +414,7 @@ th.people-filter:hover{color:var(--primary);background:var(--primary-soft)}
     <button data-pop="del" class="danger">× 删除</button>
   </div>
 </div>
-<div class="picker" id="picker"><input id="pickerSearch" placeholder="搜索姓名…"><div class="picker-head" id="pickerHead"></div><div id="pickerList"></div><div class="picker-actions"><button id="pickerClear" type="button">清空</button><button id="pickerDone" class="btn btn-sm btn-primary" type="button">确认</button></div></div>
+<div class="picker" id="picker"><input id="pickerSearch" placeholder="搜索姓名 / 部门 / 电话…"><div class="picker-head" id="pickerHead"></div><div id="pickerList"></div><div class="picker-actions"><button id="pickerClear" type="button">清空</button><button id="pickerDone" class="btn btn-sm btn-primary" type="button">确认</button></div></div>
 <div class="toast-box" id="toastBox"></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 <input type="file" id="peopleExcelFile" accept=".xlsx,.xls,.csv" hidden>
@@ -748,6 +758,7 @@ $("#tabResetBtn").addEventListener("click",()=>{
 /* ==================== 2. 通用弹窗 ==================== */
 let modalSubmit=null;
 function openFormModal({title,fields,values={},onSubmit,submitText="保存",extraButtons=[]}){
+  clearPersonLists();
   $("#modalTitle").textContent=title;
   $("#modalBody").innerHTML='<div class="form-grid">'+fields.map(f=>{
     const key=f[0],label=f[1],type=f[2],full=type==="textarea"?" full":"";
@@ -774,7 +785,7 @@ function openChoice(title,msg,buttons){
   modalSubmit=null;
   $("#modalWrap").classList.add("show");
 }
-function closeModal(){ $("#modalWrap").classList.remove("show"); $("#modalWrap .modal").classList.remove("wide"); modalSubmit=null; }
+function closeModal(){ $("#modalWrap").classList.remove("show"); $("#modalWrap .modal").classList.remove("wide"); clearPersonLists(); modalSubmit=null; }
 $("#modalFoot").addEventListener("click",e=>{
   const b=e.target.closest("button"); if(!b) return;
   if(b.dataset.modal==="cancel"){ closeModal(); return; }
@@ -1352,6 +1363,7 @@ function editNode(id){
   extra.innerHTML='<div class="form-field"><label>负责人</label><select id="advPerson"><option value="">（无）</option>'+peopleOpts.map(o=>'<option value="'+esc(o.v)+'"'+(n.personId===o.v?" selected":"")+">"+esc(o.l)+"</option>").join("")+"</select></div>"+
     '<div class="form-field"><label>上级节点 / 移动层级</label><select id="advParent">'+parentOpts.map(o=>'<option value="'+esc(o.v)+'"'+(o.v==="__keep__"?" selected":"")+">"+esc(o.l)+"</option>").join("")+"</select></div>";
   $("#modalBody").appendChild(extra);
+  enablePersonSearch($("#advPerson"));
 }
 function addChild(parentId){
   openFormModal({title:"添加下级节点",fields:[["name","节点名称","text"],["note","备注","textarea"],["personId","负责人","select:"]],values:{},onSubmit:v=>{
@@ -1362,6 +1374,7 @@ function addChild(parentId){
   // 修复负责人下拉（空 select: 无选项）
   const sel=$('#modalBody [data-key="personId"]');
   if(sel) sel.innerHTML='<option value="">（无）</option>'+Object.values(state.people).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+"</option>").join("");
+  enablePersonSearch(sel);
 }
 function addRoot(){
   openFormModal({title:"新建根节点",fields:[["name","节点名称","text"],["note","备注","textarea"]],values:{},onSubmit:v=>{
@@ -1517,6 +1530,7 @@ function addMember(prId){
     save(); render(); toast("已将 "+personName(v.personId)+" 安排到"+dept);
   },submitText:"安排"});
   setSelOpts($('#modalBody [data-key="personId"]'),Object.values(state.people).map(p=>({v:p.id,l:p.name})),"");
+  enablePersonSearch($('#modalBody [data-key="personId"]'));
   const tip=document.createElement("div"); tip.className="muted"; tip.style.cssText="font-size:12px;margin-top:8px;line-height:1.6";
   tip.textContent="提示：同一部门可安排多人；同一人员也可安排到多个部门。";
   $("#modalBody").appendChild(tip);
@@ -1589,11 +1603,11 @@ function openPersonPicker(anchor,pid,pdid,role){
 function hidePicker(){ $("#picker").classList.remove("show"); pickerTarget=null; pickerSelected=[]; }
 function renderPickerList(){
   const kw=$("#pickerSearch").value.trim().toLowerCase();
-  const list=Object.values(state.people).filter(p=>!kw||p.name.toLowerCase().includes(kw));
+  const list=Object.values(state.people).filter(p=>!kw||[p.name,p.dept,p.position,p.phone,p.email].some(v=>String(v||"").toLowerCase().includes(kw)));
   $("#pickerHead").textContent=pickerHeadText();
   $("#pickerList").innerHTML=list.map(p=>{
     const on=pickerSelected.indexOf(p.id)>=0;
-    return '<button data-pick="'+esc(p.id)+'"><span style="display:inline-block;width:15px">'+(on?"✓":"")+'</span>'+esc(p.name)+"</button>";
+    return '<button data-pick="'+esc(p.id)+'"><span style="display:inline-block;width:15px">'+(on?"✓":"")+'</span>'+esc(p.name)+(p.dept?' <small style="color:#64748b;font-size:11px">'+esc(p.dept)+"</small>":"")+"</button>";
   }).join("")+(list.length?"":'<div style="padding:8px;color:#64748b;font-size:12px">无匹配人员</div>');
 }
 $("#pickerSearch").addEventListener("input",renderPickerList);
@@ -1859,6 +1873,7 @@ function editSample(id){
   },submitText:s?"保存":"新增"});
   setSelOpts($('#modalBody [data-key="projectId"]'),Object.values(state.projects).map(p=>({v:p.id,l:p.name})),s?s.projectId:"");
   setSelOpts($('#modalBody [data-key="personId"]'),Object.values(state.people).map(p=>({v:p.id,l:p.name})),s?s.personId:"");
+  enablePersonSearch($('#modalBody [data-key="personId"]'));
   bindBizMaterial("sample",s);
   const info=document.createElement("div"); info.id="sampleAttachInfo"; $("#modalBody").appendChild(info); renderSampleAttach();
   const fileInput=$('#modalBody [data-key="attachment"]');
@@ -1908,6 +1923,66 @@ function setSelOpts(sel,opts,cur){
   if(!sel) return;
   sel.innerHTML='<option value="">（无）</option>'+opts.map(o=>'<option value="'+esc(o.v)+'"'+(o.v===cur?" selected":"")+'>'+esc(o.l)+"</option>").join("");
 }
+/* 人员下拉统一支持搜索：姓名 / 部门 / 职位 / 电话 / 邮箱 */
+function enablePersonSearch(sel){
+  if(!sel || sel.dataset.searchable) return;
+  sel.dataset.searchable="1"; sel.classList.add("person-native-select");
+  const all=()=>Object.values(state.people);
+  const label=p=>p.name+(p.dept?" · "+p.dept:"")+(p.position?" / "+p.position:"");
+  const detail=p=>[p.dept,p.position,p.phone].filter(Boolean).join(" · ");
+  const wrap=document.createElement("div"); wrap.className="person-combo";
+  const input=document.createElement("input"); input.type="text"; input.className="person-combo-input"; input.placeholder="搜索姓名 / 部门 / 电话…"; input.autocomplete="off";
+  const list=document.createElement("div"); list.className="person-combo-list";
+  wrap.appendChild(input); sel.parentNode.insertBefore(wrap,sel.nextSibling); document.body.appendChild(list);
+  const cur=all().find(p=>p.id===sel.value);
+  input.value=cur?label(cur):"";
+  let shown=[],active=-1;
+  function paint(){
+    const kw=input.value.trim().toLowerCase();
+    shown=all().filter(p=>!kw||[p.name,p.dept,p.position,p.phone,p.email].some(v=>String(v||"").toLowerCase().includes(kw)));
+    if(active>=shown.length) active=-1;
+    list.innerHTML=(shown.length?shown.map((p,i)=>'<div class="person-combo-item'+(i===active?" active":"")+'" data-pid="'+esc(p.id)+'"><span>'+esc(p.name)+"</span><small>"+esc(detail(p))+"</small></div>").join(""):'<div class="person-combo-empty">未找到匹配人员</div>')+'<div class="person-combo-item" data-pid=""><span>（无 / 清空选择）</span></div>';
+  }
+  function open(){
+    const r=input.getBoundingClientRect();
+    list.style.left=r.left+"px"; list.style.width=r.width+"px"; list.style.top=(r.bottom+3)+"px";
+    list.style.maxHeight=Math.max(120,Math.min(248,window.innerHeight-r.bottom-12))+"px";
+    list.style.display="block"; active=-1; paint();
+  }
+  function close(){ list.style.display="none"; }
+  function pick(p){
+    sel.value=p?p.id:""; input.value=p?label(p):""; close();
+    sel.dispatchEvent(new Event("change",{bubbles:true}));
+  }
+  input.addEventListener("focus",open);
+  input.addEventListener("input",open);
+  input.addEventListener("blur",()=>{ setTimeout(()=>{ const p=all().find(x=>x.id===sel.value); input.value=p?label(p):""; },120); });
+  input.addEventListener("keydown",e=>{
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      e.preventDefault();
+      if(list.style.display!=="block"){ open(); return; }
+      active=e.key==="ArrowDown"?Math.min(active+1,shown.length-1):Math.max(active-1,0); paint();
+      const el=list.querySelector(".person-combo-item.active"); if(el&&el.scrollIntoView) el.scrollIntoView({block:"nearest"});
+    } else if(e.key==="Enter"){
+      e.preventDefault(); if(list.style.display==="block"&&active>=0&&shown[active]) pick(shown[active]);
+    } else if(e.key==="Escape"){ close(); }
+  });
+  list.addEventListener("mousedown",e=>{
+    const it=e.target.closest("[data-pid]"); if(!it) return;
+    e.preventDefault(); const id=it.dataset.pid; pick(id?all().find(p=>p.id===id)||null:null);
+  });
+}
+function hidePersonLists(){ document.querySelectorAll(".person-combo-list").forEach(l=>{ l.style.display="none"; }); }
+function clearPersonLists(){ document.querySelectorAll(".person-combo-list").forEach(l=>l.remove()); }
+document.addEventListener("mousedown",e=>{
+  if(e.target.closest(".person-combo")||e.target.closest(".person-combo-list")) return;
+  hidePersonLists();
+});
+document.addEventListener("scroll",e=>{
+  if(e.target&&e.target.classList&&e.target.classList.contains("person-combo-list")) return;
+  hidePersonLists();
+},true);
+window.addEventListener("resize",hidePersonLists);
 function statusCls(s){ return s==="进行中"?"status-doing":s==="已完成"?"status-done":s==="评估中"?"status-eval":s==="已搁置"?"status-hold":"status-wait"; }
 function prioCls(p){ return p==="高"?"prio-high":p==="低"?"prio-low":"prio-mid"; }
 function projectLinks(f){ return (f.projectIds||[]).map(id=>state.projects[id]?state.projects[id].name:"").filter(Boolean).join("、")||"—"; }
@@ -1943,6 +2018,7 @@ function editFollowupField(id,field){
   if(field==="person"){
     openFormModal({title:"设置责任人",fields:[["personId","选择人员","select:"]],values:{personId:f.personId},onSubmit:v=>{ f.personId=v.personId; save(); render(); toast("已更新责任人"); }});
     setSelOpts($('#modalBody [data-key="personId"]'),Object.values(state.people).map(p=>({v:p.id,l:p.name})),f.personId);
+    enablePersonSearch($('#modalBody [data-key="personId"]'));
     return;
   }
   const type=field==="note"?"textarea":(field==="planDate"||field==="dueDate")?"date":"text";
@@ -1969,6 +2045,7 @@ function editFollowup(id){
   $("#modalBody").appendChild(extra);
   setSelOpts($("#fProject"),Object.values(state.projects).map(p=>({v:p.id,l:p.name})),f&&f.projectIds&&f.projectIds.length?f.projectIds[0]:"");
   setSelOpts($("#fPerson"),Object.values(state.people).map(p=>({v:p.id,l:p.name})),f?f.personId:"");
+  enablePersonSearch($("#fPerson"));
 }
 $("#addFollowupBtn").addEventListener("click",()=>editFollowup(null));
 $("#followupSearch").addEventListener("input",renderFollowup);
@@ -2052,6 +2129,7 @@ function editTodo(id){
       save(); render(); toast(t?"已保存":"已新增待办");
     },submitText:t?"保存":"新增"});
   setSelOpts($('#modalBody [data-key="personId"]'),Object.values(state.people).map(p=>({v:p.id,l:p.name})),t?t.personId:"");
+  enablePersonSearch($('#modalBody [data-key="personId"]'));
 }
 $("#addTodoBtn").addEventListener("click",()=>editTodo(null));
 $("#todoFilter").addEventListener("change",renderTodo);
