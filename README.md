@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.8 | 2026-11-29 | Excel contact import with standard template |
 | v1.0.7 | 2026-11-29 | Store attachments in IndexedDB |
 | v1.0.6 | 2026-11-29 | Add sample attachment and remove attachment size limit |
 | v1.0.5 | 2026-11-29 | Soften female name color |
