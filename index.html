@@ -449,7 +449,7 @@ const LEGACY_DEPT_MAP = {"市场销售部":"销售部"};
 const migrateDept = v => LEGACY_DEPT_MAP[v] || v;
 const NODE_W = 180, NODE_H = 84, GAP_X = 220, LEVEL_H = 140, PAD = 60;
 const PERSON_FIELDS = [
-  ["name","姓名","text"],["gender","性别","select:男,女,其他"],["dept","部门","combo:"],["position","职位","text"],["hometown","籍贯","text"],
+  ["name","姓名","text"],["gender","性别","select:男,女"],["dept","部门","combo:"],["position","职位","text"],["hometown","籍贯","text"],
   ["resume","履历","textarea"],["phone","电话","text"],["email","邮箱","text"],
   ["address","现住址","text"],["birthday","生日","date"],["hobbies","兴趣爱好","textarea"],
   ["spouse","配偶","text"],["kids","小孩情况","textarea"],["parents","父母情况","textarea"],
@@ -2411,7 +2411,7 @@ function parsePeopleExcel(buf){
     if(!r || !r.some(v=>String(v==null?"":v).trim())) return;
     const p={}; keys.forEach(k=>p[k]=cellText(r[map[k]],k));
     if(!p.name || p.name.indexOf("示例")>=0){ ignored.push(i+2); return; }
-    p.gender=["男","女","其他"].indexOf(p.gender)>=0?p.gender:"";
+    p.gender=["男","女"].indexOf(p.gender)>=0?p.gender:"";
     p.dept=migrateDept(p.dept);
     PERSON_FIELDS.forEach(f=>{ if(p[f[0]]==null) p[f[0]]=""; });
     rows.push(p);
@@ -2436,7 +2436,7 @@ function downloadPeopleTemplate(){
     ["联系人导入模板 · 填写说明"],
     ["1. 第 1 行为表头，请勿修改或删除；第 2 行为示例，导入时会自动跳过。"],
     ["2. 从第 2 行开始逐行填写联系人；姓名必填，其余字段可留空。"],
-    ["3. 性别填写：男 / 女 / 其他；部门可填已有部门，也可填新部门。"],
+    ["3. 性别填写：男 / 女；部门可填已有部门，也可填新部门。"],
     ["4. 生日建议 YYYY-MM-DD，也可直接使用 Excel 日期格式。"],
     ["5. 重复判定：电话相同即视为同一人；无电话时按姓名判定。导入前可选择跳过、更新或仍然新增。"],
     ["6. 支持 .xlsx / .xls / .csv；表头顺序可调，名称请保持与模板一致。"],
