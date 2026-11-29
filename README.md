@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.14 | 2026-11-30 | Org chart canvas background changed to blank white |
 | v1.0.13 | 2026-11-30 | Org node responsible person accepts direct name input |
 | v1.0.12 | 2026-11-30 | Add responsible person to up/left/right add-node dialogs |
 | v1.0.11 | 2026-11-30 | People: keep only dept/position filter, remove header sort |
