@@ -823,8 +823,10 @@ function renderPeople(){
   const kw=$("#peopleSearch").value.trim().toLowerCase();
   const all=Object.values(state.people);
   let list=all.filter(p=>!kw || [p.name,p.phone,p.email,p.hometown,p.dept,p.position].some(v=>String(v||"").toLowerCase().includes(kw)));
-  const ui=bizUi.people;
+  const ui=bizUi.people,PEOPLE_FILTER_KEYS=["dept","position"];
+  if(ui.sort&&PEOPLE_FILTER_KEYS.indexOf(ui.sort.replace("-",""))<0) ui.sort="";
   Object.keys(ui.filter).forEach(k=>{
+    if(PEOPLE_FILTER_KEYS.indexOf(k)<0) return;
     const set=ui.filter[k]; if(!set||!set.size) return;
     const c=BIZ_COLS.people.find(x=>x.k===k); if(c) list=list.filter(p=>set.has(c.v(p)));
   });
@@ -832,9 +834,7 @@ function renderPeople(){
     const desc=ui.sort.charAt(0)==="-",k=ui.sort.replace("-",""),c=BIZ_COLS.people.find(x=>x.k===k);
     if(c) list.sort((a,b)=>String(c.v(a)).localeCompare(String(c.v(b)),undefined,{numeric:true})*(desc?-1:1));
   }
-  const pm=k=>ui.sort.replace("-","")===k?(ui.sort.charAt(0)==="-"?" ↓":" ↑"):"";
-  const pf=k=>ui.filter[k]&&ui.filter[k].size?" •":"";
-  const hasFilter=Object.keys(ui.filter).length>0||!!ui.sort;
+  const hasFilter=PEOPLE_FILTER_KEYS.some(k=>ui.filter[k]&&ui.filter[k].size)||!!ui.sort;
   $("#peopleCount").textContent="共 "+all.length+" 人"+((kw||hasFilter)?"（筛出 "+list.length+" 人）":"");
   if(!list.length){ $("#peopleTableWrap").innerHTML='<div class="empty">'+(all.length?"没有匹配的人员":"还没有人员档案，点击右上角「新增人员」开始")+"</div>"; return; }
   const order=bizOrder("people"),by={}; BIZ_COLS.people.forEach(c=>{ by[c.k]=c; });
@@ -846,8 +846,9 @@ function renderPeople(){
     return esc(v);
   };
   const heads=order.map(k=>{
-    const c=by[k],filtered=ui.filter[k]&&ui.filter[k].size,mark=ui.sort.replace("-","")===k?(ui.sort.charAt(0)==="-"?" ↓":" ↑"):"";
-    return '<th class="col-filter-th col-sortable'+(filtered?" filtered":"")+'" data-kind="people" data-col="'+k+'" title="单击筛选 · 按住表头左右拖动查看 · 用 ⋮⋮ 拖动排序">'+esc(c.label)+'<button class="col-filter" title="筛选">▾</button><span class="sort-mark">'+mark+'</span><span class="col-handle" draggable="true" title="按住拖动调整列顺序">⋮⋮</span></th>';
+    const c=by[k],canFilter=PEOPLE_FILTER_KEYS.indexOf(k)>=0;
+    const filtered=ui.filter[k]&&ui.filter[k].size,mark=ui.sort.replace("-","")===k?(ui.sort.charAt(0)==="-"?" ↓":" ↑"):"";
+    return '<th class="col-filter-th'+(filtered?" filtered":"")+'" data-kind="people" data-col="'+k+'" title="'+(canFilter?"单击筛选 · ":"")+'按住表头左右拖动查看">'+esc(c.label)+(canFilter?'<button class="col-filter" title="筛选">▾</button><span class="sort-mark">'+mark+"</span>":"")+"</th>";
   }).join("")+'<th style="width:78px">操作</th>';
   $("#peopleTableWrap").innerHTML='<table><thead><tr>'+heads+"</tr></thead><tbody>"+
     list.map(p=>'<tr>'+order.map(k=>"<td>"+cell(by[k],p)+"</td>").join("")+
@@ -1858,7 +1859,10 @@ function openColPop(kind,k,anchor){
 document.addEventListener("click",e=>{
   if(Date.now()-lastColDragAt<280||Date.now()-lastHeadPanAt<280) return;
   const th=e.target.closest("th.col-filter-th, th.people-filter");
-  if(th && !e.target.closest(".col-handle")){ e.stopPropagation(); openColPop(th.dataset.kind,th.dataset.col,th.querySelector(".col-filter")||th); return; }
+  if(th && !e.target.closest(".col-handle")){
+    if(th.dataset.kind==="people" && !th.querySelector(".col-filter")) return;
+    e.stopPropagation(); openColPop(th.dataset.kind,th.dataset.col,th.querySelector(".col-filter")||th); return;
+  }
   if(!e.target.closest("#colPop")) closeColPop();
 });
 $("#colPop").addEventListener("change",e=>{
