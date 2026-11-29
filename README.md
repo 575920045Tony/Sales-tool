@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.12 | 2026-11-30 | Add responsible person to up/left/right add-node dialogs |
 | v1.0.11 | 2026-11-30 | People: keep only dept/position filter, remove header sort |
 | v1.0.10 | 2026-11-29 | All headers filterable with drag-to-scroll |
 | v1.0.9 | 2026-11-29 | Searchable person selectors across all dialogs |
