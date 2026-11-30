@@ -705,7 +705,9 @@ function normalize(d){
     q.date=q.date||""; q.customer=q.customer||""; q.projectId=q.projectId&&d.projects[q.projectId]?q.projectId:"";
     q.productId=q.productId||""; q.brand=q.brand||""; q.model=q.model||""; q.usage=q.usage||"";
     q.monthlyQty=q.monthlyQty||q.qty||""; delete q.qty;
-    q.contact=q.contact||""; q.attachment=q.attachment||null;
+    q.contact=q.contact||""; q.contactId=q.contactId&&d.people[q.contactId]?q.contactId:"";
+    if(!q.contactId&&q.contact){ const _cm=Object.values(d.people).find(p=>p.name===q.contact); if(_cm) q.contactId=_cm.id; }
+    q.attachment=q.attachment||null;
     q.price=q.price||""; q.amount=q.amount||""; q.status=q.status||"待报价"; q.note=q.note||"";
   });
   d.samples.forEach(s=>{
@@ -1996,12 +1998,12 @@ const BIZ_COLS={
   ],
   quote:[
     {k:"date",label:"报价日期",v:x=>x.date||"",c:x=>esc(x.date||"—")},
-    {k:"customer",label:"客户",v:x=>x.customer||"",c:x=>"<b>"+esc(x.customer)+"</b>"},
+    {k:"customer",label:"客户",v:x=>x.customer||"",c:x=>x.customer?"<b>"+esc(x.customer)+"</b>":"—"},
     {k:"project",label:"项目",v:x=>x.projectId&&state.projects[x.projectId]?state.projects[x.projectId].name:"",c:x=>projectLink(x.projectId)},
     {k:"brand",label:"品牌",v:x=>x.brand||"",c:x=>esc(x.brand||"—")},
     {k:"model",label:"料号",v:x=>x.model||"",c:x=>esc(x.model||"—")},
     {k:"usage",label:"单机用量",v:x=>x.usage||"",c:x=>esc(x.usage||"—")},
-    {k:"contact",label:"对接人",v:x=>x.contact||"",c:x=>esc(x.contact||"—")},
+    {k:"contact",label:"对接人",v:x=>x.contactId&&state.people[x.contactId]?state.people[x.contactId].name:(x.contact||""),c:x=>x.contactId&&state.people[x.contactId]?personChip(x.contactId):esc(x.contact||"—")},
     {k:"monthlyQty",label:"预估月用量",v:x=>x.monthlyQty||"",c:x=>esc(x.monthlyQty||"—")},
     {k:"price",label:"单价",v:x=>x.price||"",c:x=>esc(x.price||"—")},
     {k:"amount",label:"总价",v:x=>x.amount||"",c:x=>"<b>"+esc(x.amount||"—")+"</b>"},
@@ -2161,7 +2163,7 @@ $("#colPop").addEventListener("click",e=>{
   else if(act==="clear") ui.sort="";
   render();
 });
-const QUOTE_FIELDS=[["date","报价日期","date"],["customer","客户","text"],["projectId","项目","select:"],["brand","品牌","select:"+BRANDS.join(",")],["model","料号","text"],["usage","单机用量","text"],["contact","对接人","text"],["monthlyQty","预估月用量","text"],["price","单价（元）","text"],["amount","总价（元）","text"],["status","状态","select:待报价,已报价,客户确认中,已成交,已失效"],["note","备注","textarea"],["attachment","附件","file"]];
+const QUOTE_FIELDS=[["date","报价日期","date"],["projectId","项目","select:"],["brand","品牌","select:"+BRANDS.join(",")],["model","料号","text"],["usage","单机用量","text"],["contactId","对接人","select:"],["monthlyQty","预估月用量","text"],["price","单价（元）","text"],["amount","总价（元）","text"],["status","状态","select:待报价,已报价,客户确认中,已成交,已失效"],["note","备注","textarea"],["attachment","附件","file"]];
 const SAMPLE_FIELDS=[["date","送样日期","date"],["customer","客户","text"],["projectId","关联项目","select:"],["material","物料","text"],["usage","单机用量","text"],["qty","送样数量","text"],["personId","送样负责人","select:"],["status","状态","select:"+SAMPLE_STATUSES.join(",")],["note","备注","textarea"],["attachment","附件","file"]];
 let pendingQuoteFile=null;
 function renderQuoteAttach(){
@@ -2173,15 +2175,19 @@ function editQuote(id){
   const q=id?state.quotes.find(x=>x.id===id):null;
   pendingQuoteFile=q&&q.attachment?q.attachment:null;
   openFormModal({title:q?"编辑报价":"新增报价",fields:QUOTE_FIELDS,values:q||{date:dateStr().replace(/(\d{4})(\d{2})(\d{2})/,"$1-$2-$3"),status:"待报价"},onSubmit:async v=>{
-    if(!v.customer.trim()){ toast("客户不能为空",true); return false; }
     const mat=materialByLabel(v.brand+" / "+v.model,v.projectId);
     const amount=(Number(v.monthlyQty)||0)*(Number(v.price)||0);
     const attachment=await attachmentFromPending(pendingQuoteFile);
-    const data={date:v.date,customer:v.customer.trim(),projectId:v.projectId||"",productId:mat?mat.productId:"",brand:v.brand.trim(),model:v.model.trim(),usage:v.usage.trim(),contact:v.contact.trim(),monthlyQty:v.monthlyQty.trim(),price:v.price.trim(),amount:amount?amount.toFixed(2):"",status:v.status,note:v.note,attachment:attachment};
+    const contactId=v.contactId||"";
+    const contact=contactId?(state.people[contactId]?state.people[contactId].name:""):(q&&!q.contactId?(q.contact||""):"");
+    const data={date:v.date,customer:q?(q.customer||""):"",projectId:v.projectId||"",productId:mat?mat.productId:"",brand:v.brand.trim(),model:v.model.trim(),usage:v.usage.trim(),contactId:contactId,contact:contact,monthlyQty:v.monthlyQty.trim(),price:v.price.trim(),amount:amount?amount.toFixed(2):"",status:v.status,note:v.note,attachment:attachment};
     if(q) Object.assign(q,data); else state.quotes.push(Object.assign({id:newId("q")},data));
     save(); render(); toast(q?"已保存报价":"已新增报价");
   },submitText:q?"保存":"新增"});
   setSelOpts($('#modalBody [data-key="projectId"]'),Object.values(state.projects).map(p=>({v:p.id,l:p.name})),q?q.projectId:"");
+  const contactSel=$('#modalBody [data-key="contactId"]');
+  setSelOpts(contactSel,Object.values(state.people).map(p=>({v:p.id,l:p.name})),q?q.contactId||"":"");
+  enablePersonSearch(contactSel);
   bindBizMaterial("quote",q);
   const info=document.createElement("div"); info.id="quoteAttachInfo"; $("#modalBody").appendChild(info); renderQuoteAttach();
   const fileInput=$('#modalBody [data-key="attachment"]');
@@ -2192,7 +2198,7 @@ function editQuote(id){
 }
 function renderQuotes(){
   const kw=$("#quoteSearch").value.trim().toLowerCase();
-  let list=state.quotes.filter(q=>!kw||[q.customer,q.brand,q.model,q.note,q.contact,q.projectId&&state.projects[q.projectId]?state.projects[q.projectId].name:""].some(v=>String(v||"").toLowerCase().includes(kw)));
+  let list=state.quotes.filter(q=>!kw||[q.customer,q.brand,q.model,q.note,personName(q.contactId),q.contact,q.projectId&&state.projects[q.projectId]?state.projects[q.projectId].name:""].some(v=>String(v||"").toLowerCase().includes(kw)));
   list=bizFiltered("quote",list);
   $("#quoteCount").textContent="共 "+state.quotes.length+" 条"+(kw||Object.keys(bizUi.quote.filter).length||bizUi.quote.sort?"（筛出 "+list.length+"）":"");
   renderBizTable("quote",list,"#quoteList","quote");
