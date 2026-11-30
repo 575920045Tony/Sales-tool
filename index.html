@@ -1732,10 +1732,10 @@ function delMatFollow(key,j){
 }
 function materialRows(prId,pd){
   const list=(pd.materials||[]).map((m,i)=>{
-    const key=prId+"|"+pd.id+"|"+i,fs=Array.isArray(m.follows)?m.follows:[],last=fs.length?fs[fs.length-1].text:"",open=matFollowOpen.has(key);
+    const key=prId+"|"+pd.id+"|"+i,fs=Array.isArray(m.follows)?m.follows:[],open=matFollowOpen.has(key);
     const followHtml=open?'<div class="mat-follows">'+(fs.length?fs.map((f,j)=>'<div class="mat-follow-item"><time>'+esc(mfTime(f.t))+"</time>"+'<span class="mf-text">'+esc(f.text)+"</span>"+'<button class="btn-icon" data-del-mat-follow="'+esc(key)+"|"+j+'" title="删除该记录">×</button></div>').join(""):'<div class="muted" style="font-size:11px">暂无跟进记录</div>')+
       '<div class="mat-follow-add"><input type="text" data-mat-follow-input="'+esc(key)+'" placeholder="输入跟进内容，回车添加"><button class="btn btn-sm" data-add-mat-follow="'+esc(key)+'">添加</button></div></div>':"";
-    return '<div class="mat-line"><span><b>'+esc(m.brand||"—")+"</b> · "+esc(m.model||"—")+(m.usage?' <span class="muted">单机用量 '+esc(m.usage)+"</span>":"")+(m.note?' <span class="muted">'+esc(trunc(m.note,22))+"</span>":"")+(last?' <span class="muted">跟进：'+esc(trunc(last,18))+"</span>":"")+
+    return '<div class="mat-line"><span><b>'+esc(m.brand||"—")+"</b> · "+esc(m.model||"—")+(m.usage?' <span class="muted">单机用量 '+esc(m.usage)+"</span>":"")+(m.note?' <span class="muted">'+esc(trunc(m.note,22))+"</span>":"")+
       (m.attachment?" "+attLinkHTML(m.attachment):"")+"</span>"+
       '<button class="mat-follow-btn" data-mat-follow="'+esc(key)+'" title="记录跟进">'+(fs.length?"跟进 "+fs.length:"＋跟进")+"</button>"+
       '<button class="btn-icon" data-edit-mat="'+esc(key)+'" title="编辑物料">✎</button><button class="btn-icon" data-del-mat="'+esc(key)+'" title="删除物料">🗑</button>'+followHtml+'</div>';
