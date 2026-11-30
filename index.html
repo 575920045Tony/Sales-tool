@@ -24,12 +24,7 @@ a{color:var(--primary)}
 .tabs{display:flex;gap:4px;background:#f1f5f9;padding:4px;border-radius:10px}
 .tab{border:0;background:transparent;padding:7px 16px;border-radius:7px;color:var(--muted);font-weight:600;white-space:nowrap}
 .tab.active{background:#fff;color:var(--primary);box-shadow:0 1px 3px rgba(16,24,40,.12)}
-.tab[draggable="true"]{cursor:grab}
-.tab::before{content:"⠿";font-size:10px;opacity:.32;margin-right:5px}
-.tab.dragging-tab{opacity:.4;cursor:grabbing}
-.tabs.drag-over{background:#e2e8f0}
-.tab-reset{border:0;background:transparent;color:var(--muted);padding:6px 8px;border-radius:6px;font-size:13px;line-height:1}
-.tab-reset:hover{background:#fff;color:var(--primary)}
+.tab{cursor:pointer}
 .spacer{flex:1}
 .top-actions{display:flex;align-items:center;gap:8px}
 .btn{border:1px solid var(--border);background:#fff;color:var(--text);padding:7px 13px;border-radius:7px;font-weight:600;white-space:nowrap;transition:.15s}
@@ -309,14 +304,13 @@ table tr.flash td{background:#eff6ff;box-shadow:inset 0 2px 0 var(--primary),ins
 <header class="topbar">
   <div class="brand"><span class="brand-mark">组</span><span>组织人事管理工具</span></div>
   <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="people" draggable="true">人员档案</button>
-    <button class="tab" data-tab="org" draggable="true">组织架构</button>
-    <button class="tab" data-tab="project" draggable="true">项目信息</button>
-    <button class="tab" data-tab="quote" draggable="true">报价明细</button>
-    <button class="tab" data-tab="sample" draggable="true">送样明细</button>
-    <button class="tab" data-tab="followup" draggable="true">跟进进度</button>
-    <button class="tab" data-tab="todo" draggable="true">其它待办</button>
-    <button class="tab-reset" id="tabResetBtn" title="恢复默认标签顺序">⟲</button>
+    <button class="tab active" data-tab="people">人员档案</button>
+    <button class="tab" data-tab="org">组织架构</button>
+    <button class="tab" data-tab="project">项目信息</button>
+    <button class="tab" data-tab="quote">报价明细</button>
+    <button class="tab" data-tab="sample">送样明细</button>
+    <button class="tab" data-tab="followup">跟进进度</button>
+    <button class="tab" data-tab="todo">其它待办</button>
   </nav>
   <span class="spacer"></span>
   <span class="backup-hint" id="backupHint"></span>
@@ -794,44 +788,19 @@ function switchTab(tab){
   if(tab==="org") setTimeout(fitGraph,0);
   closeNodePopover();
 }
-/* 标签拖动排序 */
+/* 标签顺序固定：不可拖动，始终按默认顺序 */
 function applyTabOrder(){
-  const nav=$("#tabs"),reset=$("#tabResetBtn");
-  const order=(state.meta.tabOrder||[]).filter(k=>TAB_LABELS[k]);
-  DEFAULT_TAB_ORDER.forEach(k=>{ if(order.indexOf(k)<0) order.push(k); });
+  const nav=$("#tabs");
   nav.querySelectorAll(".tab").forEach(b=>b.remove());
-  order.forEach(k=>{
+  DEFAULT_TAB_ORDER.forEach(k=>{
     const b=document.createElement("button");
     b.className="tab"+(k===currentTab?" active":""); b.dataset.tab=k;
-    b.draggable=true; b.textContent=TAB_LABELS[k];
-    nav.insertBefore(b,reset);
+    b.textContent=TAB_LABELS[k];
+    nav.appendChild(b);
   });
+  state.meta.tabOrder=DEFAULT_TAB_ORDER.slice();
 }
-let dragTabEl=null;
 $("#tabs").addEventListener("click",e=>{ const b=e.target.closest(".tab"); if(b) switchTab(b.dataset.tab); });
-$("#tabs").addEventListener("dragstart",e=>{
-  const b=e.target.closest(".tab"); if(!b) return;
-  dragTabEl=b; b.classList.add("dragging-tab");
-  e.dataTransfer.effectAllowed="move";
-  try{ e.dataTransfer.setData("text/plain",b.dataset.tab); }catch(err){}
-});
-$("#tabs").addEventListener("dragover",e=>{
-  e.preventDefault();
-  const b=e.target.closest(".tab"); if(!b||!dragTabEl||b===dragTabEl) return;
-  const r=b.getBoundingClientRect(),reset=$("#tabResetBtn");
-  const next=e.clientX<r.left+r.width/2 ? b : (b.nextSibling===reset||!b.nextSibling ? reset : b.nextSibling);
-  $("#tabs").insertBefore(dragTabEl,next);
-});
-$("#tabs").addEventListener("drop",e=>e.preventDefault());
-$("#tabs").addEventListener("dragend",()=>{
-  if(!dragTabEl) return;
-  dragTabEl.classList.remove("dragging-tab"); dragTabEl=null;
-  state.meta.tabOrder=[...$("#tabs").querySelectorAll(".tab")].map(b=>b.dataset.tab);
-  save(); toast("标签顺序已保存");
-});
-$("#tabResetBtn").addEventListener("click",()=>{
-  state.meta.tabOrder=DEFAULT_TAB_ORDER.slice(); save(); applyTabOrder(); toast("已恢复默认标签顺序");
-});
 
 /* ==================== 2. 通用弹窗 ==================== */
 let modalSubmit=null;
