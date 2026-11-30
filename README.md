@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.30 | 2026-11-30 | Remove remaining toolbar and node hint text |
 | v1.0.29 | 2026-11-30 | Remove org chart operation hint text from toolbar and canvas |
 | v1.0.28 | 2026-11-30 | Make project info view width responsive to full screen |
 | v1.0.27 | 2026-11-30 | Add related quote sample followup and todo info to people archive |
