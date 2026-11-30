@@ -82,20 +82,23 @@ a{color:var(--primary)}
 .edge.active{filter:drop-shadow(0 0 3px rgba(37,99,235,.45))}
 .edge-end{cursor:grab;pointer-events:all}
 .edge-end:hover{fill:#f59e0b}
-.org-statusbar{position:absolute;left:14px;top:14px;z-index:4;width:160px;max-height:calc(100% - 96px);overflow:auto;background:rgba(255,255,255,.96);border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow);padding:8px;cursor:default}
-.os-title{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:6px;padding:0 2px;white-space:nowrap}
-.os-all{display:flex;gap:4px;margin-bottom:6px}
-.os-all button{flex:1;border:1px solid var(--border);background:#fff;border-radius:5px;padding:3px 4px;font-size:10px;color:#475569;cursor:pointer;white-space:nowrap}
+.org-statusbar{position:absolute;left:0;top:14px;z-index:5;width:80px;max-height:calc(100% - 96px);overflow:auto;background:rgba(255,255,255,.97);border:1px solid var(--border);border-left:none;border-radius:0 9px 9px 0;box-shadow:var(--shadow);padding:6px;cursor:default;transform:translateX(-100%);transition:transform .2s ease}
+.org-statusbar.show{transform:translateX(0)}
+.os-handle{position:absolute;left:0;top:14px;z-index:4;width:14px;height:88px;background:rgba(255,255,255,.96);border:1px solid var(--border);border-left:none;border-radius:0 7px 7px 0;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--primary);font-size:10px;letter-spacing:1px;writing-mode:vertical-rl}
+.os-handle.hide{display:none}
+.os-title{font-size:10px;color:var(--muted);font-weight:600;margin-bottom:5px;text-align:center;white-space:nowrap}
+.os-all{display:flex;gap:3px;margin-bottom:5px}
+.os-all button{flex:1;border:1px solid var(--border);background:#fff;border-radius:5px;padding:3px 1px;font-size:10px;color:#475569;cursor:pointer;white-space:nowrap}
 .os-all button:hover{background:var(--primary-soft);color:var(--primary);border-color:#bfdbfe}
-.os-row{display:flex;align-items:center;gap:5px;width:100%;border:1px solid transparent;background:transparent;border-radius:6px;padding:5px 4px;font-size:11px;color:var(--text);cursor:pointer;text-align:left}
+.os-row{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:2px 4px;width:100%;border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 3px;font-size:10px;color:var(--text);cursor:pointer;text-align:left}
 .os-row:hover{background:var(--primary-soft);border-color:#bfdbfe}
 .os-row.disabled{cursor:default;color:var(--muted)}
 .os-row.disabled:hover{background:transparent;border-color:transparent}
-.os-level{flex:none;color:var(--primary);font-weight:700;white-space:nowrap}
-.os-mini{flex:1;min-width:18px;height:6px;background:#e8eef7;border-radius:4px;overflow:hidden}
+.os-level{grid-column:1;grid-row:1;color:var(--primary);font-weight:700;white-space:nowrap}
+.os-state{grid-column:2;grid-row:1;width:12px;text-align:center;color:#64748b;font-size:10px}
+.os-mini{grid-column:1;grid-row:2;min-width:0;height:5px;background:#e8eef7;border-radius:4px;overflow:hidden}
 .os-mini i{display:block;height:100%;background:#2563eb;border-radius:4px}
-.os-count{flex:none;color:var(--muted);font-size:10px;white-space:nowrap}
-.os-state{flex:none;width:12px;text-align:center;color:#64748b;font-size:11px}
+.os-count{grid-column:2;grid-row:2;color:var(--muted);font-size:9px;white-space:nowrap;text-align:right}
 .mini-map{position:absolute;right:16px;bottom:60px;z-index:4;width:190px;height:126px;background:rgba(255,255,255,.96);border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow);padding:4px}
 .mm-title{font-size:10px;color:var(--muted);padding:0 4px 3px;white-space:nowrap}
 .mini-map svg{position:static;width:100%;height:calc(100% - 15px);display:block;cursor:crosshair;background:#fafcff;border-radius:5px}
@@ -325,9 +328,10 @@ th.people-filter:hover{color:var(--primary);background:var(--primary-soft)}
         <button class="btn btn-primary btn-sm" id="addRootBtn">＋ 新建根节点</button>
       </div>
       <div class="canvas-wrap" id="canvasWrap">
-        <div class="org-statusbar" id="orgStatusbar">
-          <div class="os-title">层级导航 · 点击展开/收起</div>
-          <div class="os-all"><button data-level-act="expand" title="展开全部层级">▾ 全部展开</button><button data-level-act="collapse" title="收起全部下级">▸ 全部收起</button></div>
+        <div class="os-handle hide" id="osHandle" title="悬停展开层级导航">层级导航</div>
+        <div class="org-statusbar show" id="orgStatusbar">
+          <div class="os-title">层级导航</div>
+          <div class="os-all"><button data-level-act="expand" title="展开全部层级">▾全展</button><button data-level-act="collapse" title="收起全部下级">▸全收</button></div>
           <div id="osLevels"></div>
         </div>
         <div class="mini-map" id="miniMap" style="display:none">
@@ -1120,6 +1124,17 @@ function orgLevelStats(){
   walk(root,0);
   return stats.filter(Boolean);
 }
+let osHideTimer=null;
+function showOrgStatusbar(){
+  const bar=$("#orgStatusbar"),handle=$("#osHandle"); if(!bar) return;
+  clearTimeout(osHideTimer);
+  bar.classList.add("show"); if(handle) handle.classList.add("hide");
+}
+function hideOrgStatusbar(){
+  const bar=$("#orgStatusbar"),handle=$("#osHandle"); if(!bar) return;
+  bar.classList.remove("show"); if(handle) handle.classList.remove("hide");
+}
+function scheduleOrgStatusbarHide(){ clearTimeout(osHideTimer); osHideTimer=setTimeout(hideOrgStatusbar,700); }
 function updateOrgStatus(){
   const levels=$("#osLevels"); if(!levels||!layoutData) return;
   const stats=orgLevelStats();
@@ -1129,26 +1144,30 @@ function updateOrgStatus(){
     const cls=s.foldable?"":" disabled";
     const pct=s.total?Math.round(s.visible/s.total*100):100;
     return '<button class="os-row'+cls+'" data-os-level="'+s.depth+'"'+(s.foldable?"":" disabled")+' title="第 '+(s.depth+1)+' 层：显示 '+s.visible+' / '+s.total+' 个节点，'+stateText+'">'+
-      '<span class="os-level" style="margin-left:'+(s.depth*5)+'px">第'+(s.depth+1)+'层</span>'+
+      '<span class="os-level" style="margin-left:'+(s.depth*2)+'px">L'+(s.depth+1)+'</span>'+
+      '<span class="os-state">'+stateMark+"</span>"+
       '<span class="os-mini"><i style="width:'+pct+'%"></i></span>'+
-      '<span class="os-count">'+s.visible+"/"+s.total+'</span>'+
-      '<span class="os-state">'+stateMark+"</span></button>";
+      '<span class="os-count">'+s.visible+"/"+s.total+'</span></button>';
   }).join("");
 }
 function toggleOrgLevel(depth){
-  const nodes=state.org.nodes,ids=[];
+  const nodes=state.org.nodes,ids=[],upIds=[];
   const walk=(id,d)=>{
     const n=nodes[id]; if(!n) return;
-    if(d===depth&&(n.children||[]).some(c=>nodes[c])) ids.push(id);
+    if(d<=depth&&(n.children||[]).some(c=>nodes[c])){ upIds.push(id); if(d===depth) ids.push(id); }
     if(d<depth) (n.children||[]).forEach(c=>walk(c,d+1));
   };
   const root=currentScopeRoot(); if(nodes[root]) walk(root,0);
   if(!ids.length){ toast("该层没有可展开的节点",true); return; }
-  const anyFolded=ids.some(id=>nodes[id].collapsed);
-  ids.forEach(id=>{ nodes[id].collapsed=!anyFolded; });
-  if(anyFolded) autoArrangeAll();
+  const anyFolded=upIds.some(id=>nodes[id].collapsed);
+  if(anyFolded){
+    upIds.forEach(id=>{ nodes[id].collapsed=false; });
+    autoArrangeAll();
+  }else{
+    ids.forEach(id=>{ nodes[id].collapsed=true; });
+  }
   save(); render();
-  toast(anyFolded?"已展开第 "+(depth+1)+" 层":"已收起第 "+(depth+1)+" 层");
+  toast(anyFolded?"已展开第 "+(depth+1)+" 层及以上层级":"已收起第 "+(depth+1)+" 层");
 }
 function setAllOrgLevels(fold){
   const nodes=state.org.nodes;
@@ -1216,18 +1235,32 @@ function renderOrg(){
   layoutData=computeLayout(currentScopeRoot());
   const wrap=$("#canvasWrap");
   if(!$("#orgSvg")){
-    wrap.innerHTML='<div class="org-statusbar" id="orgStatusbar"><div class="os-title">层级导航 · 点击展开/收起</div><div class="os-all"><button data-level-act="expand" title="展开全部层级">▾ 全部展开</button><button data-level-act="collapse" title="收起全部下级">▸ 全部收起</button></div><div id="osLevels"></div></div>'+
+    wrap.innerHTML='<div class="os-handle hide" id="osHandle" title="悬停展开层级导航">层级导航</div>'+
+      '<div class="org-statusbar show" id="orgStatusbar"><div class="os-title">层级导航</div><div class="os-all"><button data-level-act="expand" title="展开全部层级">▾全展</button><button data-level-act="collapse" title="收起全部下级">▸全收</button></div><div id="osLevels"></div></div>'+
       '<div class="mini-map" id="miniMap" style="display:none"><div class="mm-title">全局缩略图 · 点击定位</div><svg id="miniSvg" preserveAspectRatio="none"><g id="miniContent"></g><rect id="miniView" fill="rgba(37,99,235,.10)" stroke="#2563eb" stroke-width="2"/></svg></div>'+
       '<div class="org-hint" id="orgHint"></div><div class="canvas-tools"><button id="zoomIn" title="放大">＋</button><button id="zoomOut" title="缩小">－</button><button id="zoomFit" title="适应窗口">⤢</button></div>'+
       '<svg id="orgSvg"><g id="orgViewport"></g></svg>';
     $("#zoomIn").onclick=()=>zoomAt(1.2); $("#zoomOut").onclick=()=>zoomAt(1/1.2); $("#zoomFit").onclick=fitGraph;
     $("#miniSvg").addEventListener("click",miniMapClick);
     $("#orgStatusbar").addEventListener("click",e=>{
+      showOrgStatusbar();
       const act=e.target.closest("[data-level-act]");
       if(act){ setAllOrgLevels(act.dataset.levelAct==="collapse"); return; }
       const row=e.target.closest("[data-os-level]");
       if(row&&!row.disabled) toggleOrgLevel(parseInt(row.dataset.osLevel,10));
     });
+    const osBar=$("#orgStatusbar"),osHandle=$("#osHandle");
+    osBar.addEventListener("mouseenter",showOrgStatusbar);
+    osBar.addEventListener("mouseleave",scheduleOrgStatusbarHide);
+    if(osHandle){
+      osHandle.addEventListener("mouseenter",showOrgStatusbar);
+      osHandle.addEventListener("click",showOrgStatusbar);
+    }
+    wrap.addEventListener("mousemove",e=>{
+      const r=wrap.getBoundingClientRect();
+      if(e.clientX-r.left<=12&&e.clientY-r.top<=150) showOrgStatusbar();
+    });
+    setTimeout(()=>{ if(!osBar.matches(":hover")) hideOrgStatusbar(); },2500);
   }
   drawGraph();
   const noRoot=!state.org.nodes[state.org.rootId];
@@ -1390,7 +1423,7 @@ function setupPanZoom(){
   wrap.addEventListener("wheel",e=>{ e.preventDefault(); zoomAt(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY); closeNodePopover(); },{passive:false});
   let drag=null,moved=false,nodeDrag=null,edgeDrag=null,suppressClick=false,clickTimer=null,edgeClickGuard=false;
   wrap.addEventListener("mousedown",e=>{
-    if(e.button!==0||e.target.closest("[data-tool-act]")||e.target.closest(".canvas-tools")||e.target.closest(".node-popover")||e.target.closest(".mini-map")||e.target.closest(".org-statusbar")) return;
+    if(e.button!==0||e.target.closest("[data-tool-act]")||e.target.closest(".canvas-tools")||e.target.closest(".node-popover")||e.target.closest(".mini-map")||e.target.closest(".org-statusbar")||e.target.closest(".os-handle")) return;
     clearTimeout(clickTimer); closeNodePopover();
     const eh=e.target.closest("[data-edge-id],[data-edge-hold]");
     if(eh){
