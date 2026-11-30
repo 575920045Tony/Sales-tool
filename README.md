@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.19 | 2026-11-30 | Status bar becomes clickable level navigator with expand collapse |
 | v1.0.18 | 2026-11-30 | Add expand status bar and conditional minimap to org canvas |
 | v1.0.17 | 2026-11-30 | Fold button moved to node bottom, hover-only, border color |
 | v1.0.16 | 2026-11-30 | Org chart collapsible branches with auto layout on expand |
