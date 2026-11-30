@@ -243,6 +243,13 @@ th.people-filter:hover{color:var(--primary);background:var(--primary-soft)}
 .related{margin-top:18px;padding:12px;background:#f8fafc;border-radius:9px;font-size:12px;color:#475569}
 .related b{color:var(--text)}
 .related div{padding:3px 0}
+.rel-project{display:block;width:100%;text-align:left;border:1px solid var(--border);background:#fff;border-radius:7px;padding:7px 9px;margin-top:7px;cursor:pointer}
+.rel-project:hover{border-color:#93c5fd;background:var(--primary-soft)}
+.rel-pname{font-weight:700;color:var(--primary-dark);font-size:12px;margin-right:6px}
+.rel-progress{display:inline-block;width:58px;height:5px;background:#e8eef7;border-radius:4px;overflow:hidden;vertical-align:middle;margin:0 5px}
+.rel-progress i{display:block;height:100%;background:#2563eb}
+.rel-detail{font-size:11px;color:var(--muted);margin-top:5px}
+.rel-org{margin-top:9px;padding-top:7px;border-top:1px dashed var(--border)}
 /* ---------- 表单 / 弹窗 ---------- */
 .modal-wrap{position:fixed;inset:0;background:rgba(15,23,42,.4);display:none;align-items:center;justify-content:center;z-index:90;padding:20px}
 .modal-wrap.show{display:flex}
@@ -901,6 +908,7 @@ function renderPeople(){
     if(c.k==="name") return '<button class="link-name'+(p.gender==="女"?" female":"")+'" data-person-id="'+esc(p.id)+'">'+esc(v)+"</button>";
     if(c.k==="address") return esc(trunc(v,18));
     if(c.k==="dept"||c.k==="position") return esc(v||"—");
+    if(c.k==="projects"){ const prs=personProjectInfo(p.id); return prs.length?prs.map(pr=>'<button class="link-project" data-goto-project="'+esc(pr.id)+'" title="'+esc(pr.name)+' · '+esc(pr.status)+'">'+esc(pr.name)+"</button>").join("、"):"—"; }
     return esc(v);
   };
   const heads=order.map(k=>{
@@ -915,6 +923,7 @@ function renderPeople(){
 $("#peopleSearch").addEventListener("input",renderPeople);
 $("#addPersonBtn").addEventListener("click",()=>openDrawer(null,true));
 $("#peopleTableWrap").addEventListener("click",e=>{
+  const go=e.target.closest("[data-goto-project]"); if(go){ focusProjectId=go.dataset.gotoProject; switchTab("project"); return; }
   const ed=e.target.closest("[data-edit-person]"); if(ed){ openDrawer(ed.dataset.editPerson,true); return; }
   const dl=e.target.closest("[data-del-person]"); if(dl){ deletePerson(dl.dataset.delPerson); return; }
 });
@@ -956,7 +965,21 @@ let drawerState={id:null,edit:false};
 function openDrawer(id,edit){ drawerState={id:id,edit:!!edit}; $("#drawer").classList.add("show"); $("#overlay").classList.add("show"); renderDrawer(); }
 function closeDrawer(){ $("#drawer").classList.remove("show"); $("#overlay").classList.remove("show"); drawerState={id:null,edit:false}; }
 $("#drawerClose").addEventListener("click",closeDrawer);
+$("#drawerBody").addEventListener("click",e=>{
+  const go=e.target.closest("[data-goto-project]");
+  if(go){ closeDrawer(); focusProjectId=go.dataset.gotoProject; switchTab("project"); }
+});
 $("#overlay").addEventListener("click",()=>{ closeDrawer(); hidePicker(); closeCtx(); $("#exportMenu").classList.remove("show"); });
+function personProjectInfo(pid){
+  const map={};
+  Object.values(state.projects).forEach(pr=>{
+    const depts=(pr.members||[]).filter(m=>m.personId===pid).map(m=>m.dept||"未分类");
+    const roles=[];
+    pr.products.forEach(pd=>ROLES.forEach(r=>{ if(roleIds(pd,r[0]).indexOf(pid)>=0) roles.push(pd.name+" · "+r[1]); }));
+    if(depts.length||roles.length) map[pr.id]={id:pr.id,name:pr.name,status:pr.status,progress:pr.progress,depts:depts,roles:roles};
+  });
+  return Object.values(map);
+}
 function relatedProjects(pid){
   const out=[];
   Object.values(state.projects).forEach(pr=>pr.products.forEach(pd=>ROLES.forEach(r=>{ if(roleIds(pd,r[0]).indexOf(pid)>=0) out.push(pr.name+" / "+pd.name+" · "+r[1]); })));
@@ -992,7 +1015,18 @@ function renderDrawer(){
     };
   } else {
     $("#drawerBody").innerHTML=PERSON_FIELDS.map(f=>'<div class="field-view"><div class="k">'+esc(f[1])+'</div><div class="v">'+esc(p[f[0]]||"—")+"</div></div>").join("")+
-      (()=>{ const rel=relatedProjects(id); return '<div class="related"><b>关联信息（'+rel.length+'）</b>'+(rel.length?rel.map(r=>"<div>· "+esc(r)+"</div>").join(""):"<div>暂无关联项目或组织节点</div>")+"</div>"; })();
+      (()=>{
+        const prs=personProjectInfo(id),orgs=relatedProjects(id).filter(r=>r.indexOf("组织架构")===0).map(r=>r.replace("组织架构 · ",""));
+        let html='<div class="related"><b>关联项目信息（'+prs.length+'）</b>';
+        html+=prs.length?prs.map(pr=>'<button class="rel-project" data-goto-project="'+esc(pr.id)+'" title="点击查看项目">'+
+          '<span class="rel-pname">'+esc(pr.name)+"</span>"+
+          '<span class="status '+prStatusCls(pr.status)+'">'+esc(pr.status)+"</span>"+
+          '<span class="rel-progress"><i style="width:'+Math.max(0,Math.min(100,Number(pr.progress)||0))+'%"></i></span>'+
+          '<span class="muted">'+(Number(pr.progress)||0)+'%</span>'+
+          '<div class="rel-detail">'+(pr.depts.length?"项目成员（"+pr.depts.map(esc).join("、")+"）":"")+(pr.depts.length&&pr.roles.length?" · ":"")+pr.roles.map(esc).join("、")+"</div></button>").join(""):"<div>暂无关联项目</div>";
+        if(orgs.length) html+='<div class="rel-org"><b>关联组织节点（'+orgs.length+'）</b>'+orgs.map(r=>"<div>· "+esc(r)+"</div>").join("")+"</div>";
+        return html+"</div>";
+      })();
     $("#drawerFoot").innerHTML='<button class="btn" id="drawerEdit">编辑资料</button>';
     $("#drawerEdit").onclick=()=>{ drawerState.edit=true; renderDrawer(); };
   }
@@ -1948,7 +1982,8 @@ const BIZ_COLS={
     {k:"email",label:"邮箱",v:x=>x.email||""},
     {k:"birthday",label:"生日",v:x=>x.birthday||""},
     {k:"address",label:"现住址",v:x=>x.address||""},
-    {k:"spouse",label:"配偶",v:x=>x.spouse||""}
+    {k:"spouse",label:"配偶",v:x=>x.spouse||""},
+    {k:"projects",label:"关联项目",v:x=>personProjectInfo(x.id).map(p=>p.name).join("、")}
   ],
   todo:[
     {k:"done",label:"完成",v:x=>x.done?"已完成":"未完成"},
