@@ -398,7 +398,7 @@ table tr.flash td{background:#eff6ff;box-shadow:inset 0 2px 0 var(--primary),ins
   <section class="view" id="view-quote">
     <div class="view-toolbar">
       <h2>报价明细</h2>
-      <input id="quoteSearch" placeholder="搜索客户 / 项目 / 品牌 / 料号 / 对接人" style="border:1px solid var(--border);border-radius:7px;padding:7px 10px;width:280px">
+      <input id="quoteSearch" placeholder="搜索项目 / 品牌 / 料号 / 对接人" style="border:1px solid var(--border);border-radius:7px;padding:7px 10px;width:280px">
       <span class="muted" id="quoteCount"></span>
       <span class="spacer"></span>
       <button class="btn btn-primary" id="addQuoteBtn">＋ 新增报价</button>
@@ -2036,7 +2036,6 @@ const BIZ_COLS={
   ],
   quote:[
     {k:"date",label:"报价日期",v:x=>x.date||"",c:x=>esc(x.date||"—")},
-    {k:"customer",label:"客户",v:x=>x.customer||"",c:x=>x.customer?"<b>"+esc(x.customer)+"</b>":"—"},
     {k:"project",label:"项目",v:x=>x.projectId&&state.projects[x.projectId]?state.projects[x.projectId].name:"",c:x=>projectLink(x.projectId)},
     {k:"brand",label:"品牌",v:x=>x.brand||"",c:x=>esc(x.brand||"—")},
     {k:"model",label:"料号",v:x=>x.model||"",c:x=>esc(x.model||"—")},
@@ -2241,7 +2240,7 @@ function editQuote(id){
 }
 function renderQuotes(){
   const kw=$("#quoteSearch").value.trim().toLowerCase();
-  let list=state.quotes.filter(q=>!kw||[q.customer,q.brand,q.model,q.note,personName(q.contactId),q.contact,q.projectId&&state.projects[q.projectId]?state.projects[q.projectId].name:""].some(v=>String(v||"").toLowerCase().includes(kw)));
+  let list=state.quotes.filter(q=>!kw||[q.brand,q.model,q.note,personName(q.contactId),q.contact,q.projectId&&state.projects[q.projectId]?state.projects[q.projectId].name:""].some(v=>String(v||"").toLowerCase().includes(kw)));
   list=bizFiltered("quote",list);
   $("#quoteCount").textContent="共 "+state.quotes.length+" 条"+(kw||Object.keys(bizUi.quote.filter).length||bizUi.quote.sort?"（筛出 "+list.length+"）":"");
   renderBizTable("quote",list,"#quoteList","quote");
@@ -2876,8 +2875,8 @@ function exportXLSX(handle){
   ws6["!cols"]=[{wch:24},{wch:24},{wch:14},{wch:20},{wch:12},{wch:34},{wch:22}];
   XLSX.utils.book_append_sheet(wb,ws6,"产品物料");
   // Sheet7 报价明细
-  const h7=["报价日期","客户","项目","品牌","料号","单机用量","对接人","预估月用量","单价","总价","状态","附件名称","备注"];
-  const rows7=(state.quotes||[]).map(q=>[q.date,q.customer,q.projectId&&state.projects[q.projectId]?state.projects[q.projectId].name:"",q.brand,q.model,q.usage,q.contact,q.monthlyQty,q.price,q.amount,q.status,q.attachment&&q.attachment.name||"",q.note||""]);
+  const h7=["报价日期","项目","品牌","料号","单机用量","对接人","预估月用量","单价","总价","状态","附件名称","备注"];
+  const rows7=(state.quotes||[]).map(q=>[q.date,q.projectId&&state.projects[q.projectId]?state.projects[q.projectId].name:"",q.brand,q.model,q.usage,q.contact,q.monthlyQty,q.price,q.amount,q.status,q.attachment&&q.attachment.name||"",q.note||""]);
   const ws7=XLSX.utils.aoa_to_sheet([h7].concat(rows7));
   ws7["!cols"]=[{wch:13},{wch:22},{wch:24},{wch:14},{wch:18},{wch:10},{wch:14},{wch:12},{wch:10},{wch:12},{wch:14},{wch:22},{wch:30}];
   XLSX.utils.book_append_sheet(wb,ws7,"报价明细");
