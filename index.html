@@ -250,6 +250,13 @@ th.people-filter:hover{color:var(--primary);background:var(--primary-soft)}
 .rel-progress i{display:block;height:100%;background:#2563eb}
 .rel-detail{font-size:11px;color:var(--muted);margin-top:5px}
 .rel-org{margin-top:9px;padding-top:7px;border-top:1px dashed var(--border)}
+.rel-sec{margin-top:10px;padding-top:8px;border-top:1px dashed var(--border)}
+.rel-sec-title{font-weight:700;color:var(--text);font-size:12px;margin-bottom:4px}
+.rel-item{display:block;width:100%;text-align:left;border:1px solid var(--border);background:#fff;border-radius:6px;padding:6px 8px;margin-top:5px;cursor:pointer;font-size:12px;line-height:1.5}
+.rel-item:hover{border-color:#93c5fd;background:var(--primary-soft)}
+.rel-tag{display:inline-block;font-size:10px;font-weight:700;color:var(--primary);background:#dbeafe;border-radius:4px;padding:0 5px;margin-right:6px}
+.rel-meta{color:var(--muted);font-size:11px;margin-left:6px}
+table tr.flash td{background:#eff6ff;box-shadow:inset 0 2px 0 var(--primary),inset 0 -2px 0 var(--primary)}
 /* ---------- 表单 / 弹窗 ---------- */
 .modal-wrap{position:fixed;inset:0;background:rgba(15,23,42,.4);display:none;align-items:center;justify-content:center;z-index:90;padding:20px}
 .modal-wrap.show{display:flex}
@@ -769,7 +776,7 @@ function updateBackupHint(){
   if(!t){ el.textContent="⚠ 尚未备份数据"; el.className="backup-hint warn"; }
   else { const days=Math.floor((Date.now()-new Date(t).getTime())/86400000); el.textContent=days>=7?"⚠ 已 "+days+" 天未备份":"✓ 已备份 "+fmtDate(t); el.className="backup-hint"+(days>=7?" warn":""); }
 }
-let currentTab="org", focusProjectId=null;
+let currentTab="org", focusProjectId=null, focusBiz=null;
 function render(){
   updateBackupHint();
   if(currentTab==="org") renderOrg();
@@ -911,6 +918,15 @@ function renderPeople(){
     if(c.k==="address") return esc(trunc(v,18));
     if(c.k==="dept"||c.k==="position") return esc(v||"—");
     if(c.k==="projects"){ const prs=personProjectInfo(p.id); return prs.length?prs.map(pr=>'<button class="link-project" data-goto-project="'+esc(pr.id)+'" title="'+esc(pr.name)+' · '+esc(pr.status)+'">'+esc(pr.name)+"</button>").join("、"):"—"; }
+    if(c.k==="biz"){ const b=personBizInfo(p.id),n=b.quotes.length+b.samples.length+b.followups.length+b.todos.length;
+      if(!n) return '<span class="muted">—</span>';
+      const seg=[];
+      if(b.quotes.length) seg.push("报价 "+b.quotes.length);
+      if(b.samples.length) seg.push("送样 "+b.samples.length);
+      if(b.followups.length) seg.push("跟进 "+b.followups.length);
+      if(b.todos.length) seg.push("待办 "+b.todos.length);
+      return '<button class="link-project" data-goto-person-biz="'+esc(p.id)+'" title="点击查看详情">'+esc(seg.join(" · "))+"</button>";
+    }
     return esc(v);
   };
   const heads=order.map(k=>{
@@ -926,6 +942,7 @@ $("#peopleSearch").addEventListener("input",renderPeople);
 $("#addPersonBtn").addEventListener("click",()=>openDrawer(null,true));
 $("#peopleTableWrap").addEventListener("click",e=>{
   const go=e.target.closest("[data-goto-project]"); if(go){ focusProjectId=go.dataset.gotoProject; switchTab("project"); return; }
+  const pb=e.target.closest("[data-goto-person-biz]"); if(pb){ openDrawer(pb.dataset.gotoPersonBiz,false); return; }
   const ed=e.target.closest("[data-edit-person]"); if(ed){ openDrawer(ed.dataset.editPerson,true); return; }
   const dl=e.target.closest("[data-del-person]"); if(dl){ deletePerson(dl.dataset.delPerson); return; }
 });
@@ -944,6 +961,8 @@ function findPersonRefs(pid){
   });
   state.followups.forEach(f=>{ if(f.personId===pid) refs.push("跟进："+f.title); });
   state.todos.forEach(t=>{ if(t.personId===pid) refs.push("待办："+t.title); });
+  (state.quotes||[]).forEach(q=>{ if(q.contactId===pid) refs.push("报价对接："+(q.brand||"")+(q.model||"")); });
+  (state.samples||[]).forEach(s=>{ if(s.personId===pid) refs.push("送样："+(s.material||"")); });
   return refs;
 }
 function deletePerson(id){
@@ -959,6 +978,8 @@ function deletePerson(id){
       });
       state.followups.forEach(f=>{ if(f.personId===id) f.personId=""; });
       state.todos.forEach(t=>{ if(t.personId===id) t.personId=""; });
+      (state.quotes||[]).forEach(q=>{ if(q.contactId===id){ q.contactId=""; q.contact=""; } });
+      (state.samples||[]).forEach(s=>{ if(s.personId===id) s.personId=""; });
       delete state.people[id]; save(); render(); if($("#drawer").classList.contains("show")) closeDrawer(); toast("已删除人员");
     }}
   ]);
@@ -969,7 +990,9 @@ function closeDrawer(){ $("#drawer").classList.remove("show"); $("#overlay").cla
 $("#drawerClose").addEventListener("click",closeDrawer);
 $("#drawerBody").addEventListener("click",e=>{
   const go=e.target.closest("[data-goto-project]");
-  if(go){ closeDrawer(); focusProjectId=go.dataset.gotoProject; switchTab("project"); }
+  if(go){ closeDrawer(); focusProjectId=go.dataset.gotoProject; switchTab("project"); return; }
+  const biz=e.target.closest("[data-goto-biz]");
+  if(biz){ closeDrawer(); const parts=biz.dataset.gotoBiz.split("|"); focusBiz={kind:parts[0],id:parts[1]}; switchTab(parts[0]); }
 });
 $("#overlay").addEventListener("click",()=>{ closeDrawer(); hidePicker(); closeCtx(); $("#exportMenu").classList.remove("show"); });
 function personProjectInfo(pid){
@@ -987,6 +1010,14 @@ function relatedProjects(pid){
   Object.values(state.projects).forEach(pr=>pr.products.forEach(pd=>ROLES.forEach(r=>{ if(roleIds(pd,r[0]).indexOf(pid)>=0) out.push(pr.name+" / "+pd.name+" · "+r[1]); })));
   Object.values(state.org.nodes).forEach(n=>{ if(n.personId===pid) out.push("组织架构 · "+n.name); });
   return out;
+}
+/* 人员关联的业务信息：报价（对接人）/ 送样 / 跟进 / 其它待办 */
+function personBizInfo(pid){
+  const quotes=(state.quotes||[]).filter(q=>q.contactId&&q.contactId===pid);
+  const samples=(state.samples||[]).filter(s=>s.personId===pid);
+  const followups=(state.followups||[]).filter(f=>f.personId===pid);
+  const todos=(state.todos||[]).filter(t=>t.personId===pid);
+  return {quotes:quotes,samples:samples,followups:followups,todos:todos};
 }
 function renderDrawer(){
   const id=drawerState.id, edit=drawerState.edit;
@@ -1019,13 +1050,21 @@ function renderDrawer(){
     $("#drawerBody").innerHTML=PERSON_FIELDS.map(f=>'<div class="field-view"><div class="k">'+esc(f[1])+'</div><div class="v">'+esc(p[f[0]]||"—")+"</div></div>").join("")+
       (()=>{
         const prs=personProjectInfo(id),orgs=relatedProjects(id).filter(r=>r.indexOf("组织架构")===0).map(r=>r.replace("组织架构 · ",""));
-        let html='<div class="related"><b>关联项目信息（'+prs.length+'）</b>';
+        const biz=personBizInfo(id);
+        let html='<div class="related"><b>关联信息</b>';
+        html+='<div class="rel-sec"><div class="rel-sec-title">关联项目信息（'+prs.length+'）</div>';
         html+=prs.length?prs.map(pr=>'<button class="rel-project" data-goto-project="'+esc(pr.id)+'" title="点击查看项目">'+
           '<span class="rel-pname">'+esc(pr.name)+"</span>"+
           '<span class="status '+prStatusCls(pr.status)+'">'+esc(pr.status)+"</span>"+
           '<span class="rel-progress"><i style="width:'+Math.max(0,Math.min(100,Number(pr.progress)||0))+'%"></i></span>'+
           '<span class="muted">'+(Number(pr.progress)||0)+'%</span>'+
           '<div class="rel-detail">'+(pr.depts.length?"项目成员（"+pr.depts.map(esc).join("、")+"）":"")+(pr.depts.length&&pr.roles.length?" · ":"")+pr.roles.map(esc).join("、")+"</div></button>").join(""):"<div>暂无关联项目</div>";
+        html+="</div>";
+        const sec=(title,kind,items,render)=>{ if(!items.length) return ""; return '<div class="rel-sec"><div class="rel-sec-title">'+title+'（'+items.length+'）</div>'+items.map(x=>'<button class="rel-item" data-goto-biz="'+kind+"|"+esc(x.id)+'" title="点击查看'+title.slice(2)+'">'+render(x)+"</button>").join("")+"</div>"; };
+        html+=sec("关联报价","quote",biz.quotes,x=>'<span class="rel-tag">报价</span>'+esc(x.date||"—")+" · "+esc(x.brand||"—")+" / "+esc(x.model||"—")+'<span class="rel-meta">金额 '+esc(x.amount||"—")+"</span>"+'<span class="status '+bizStatusCls(x.status)+'">'+esc(x.status||"—")+"</span>");
+        html+=sec("关联送样","sample",biz.samples,x=>'<span class="rel-tag">送样</span>'+esc(x.date||"—")+" · "+esc(x.material||"—")+(x.qty?'<span class="rel-meta">数量 '+esc(x.qty)+"</span>":"")+'<span class="status '+bizStatusCls(x.status)+'">'+esc(x.status||"—")+"</span>");
+        html+=sec("关联跟进","followup",biz.followups,x=>'<span class="rel-tag">跟进</span>'+esc(x.title||"—")+'<span class="rel-meta">'+esc(x.planDate||"")+(x.planDate&&x.dueDate?" → ":"")+esc(x.dueDate||"")+"</span>"+'<span class="status '+statusCls(x.status)+'">'+esc(x.status||"—")+"</span>");
+        html+=sec("关联其它待办","todo",biz.todos,x=>'<span class="rel-tag">待办</span>'+esc(x.title||"—")+"<span class=\"rel-meta\">"+(x.dueDate?"截止 "+esc(x.dueDate):"")+"</span>"+'<span class="status '+statusCls(x.status)+'">'+esc(x.status||"—")+"</span>");
         if(orgs.length) html+='<div class="rel-org"><b>关联组织节点（'+orgs.length+'）</b>'+orgs.map(r=>"<div>· "+esc(r)+"</div>").join("")+"</div>";
         return html+"</div>";
       })();
@@ -1985,7 +2024,8 @@ const BIZ_COLS={
     {k:"birthday",label:"生日",v:x=>x.birthday||""},
     {k:"address",label:"现住址",v:x=>x.address||""},
     {k:"spouse",label:"配偶",v:x=>x.spouse||""},
-    {k:"projects",label:"关联项目",v:x=>personProjectInfo(x.id).map(p=>p.name).join("、")}
+    {k:"projects",label:"关联项目",v:x=>personProjectInfo(x.id).map(p=>p.name).join("、")},
+    {k:"biz",label:"关联业务",v:x=>{ const b=personBizInfo(x.id); return "报价"+(b.quotes.length?" "+b.quotes.length:"")+" / 送样"+(b.samples.length?" "+b.samples.length:"")+" / 跟进"+(b.followups.length?" "+b.followups.length:"")+" / 待办"+(b.todos.length?" "+b.todos.length:""); }}
   ],
   todo:[
     {k:"done",label:"完成",v:x=>x.done?"已完成":"未完成"},
@@ -2067,12 +2107,17 @@ function renderBizTable(kind,list,wrapSel,key){
     return '<th class="col-filter-th col-sortable'+(filtered?" filtered":"")+'" data-kind="'+kind+'" data-col="'+k+'" title="单击筛选 · 按住表头左右拖动查看 · 用 ⋮⋮ 拖动排序">'+esc(c.label)+'<button class="col-filter" title="筛选">▾</button><span class="sort-mark">'+mark+'</span><span class="col-handle" draggable="true" title="按住拖动调整列顺序">⋮⋮</span></th>';
   }).join("")+'<th style="width:78px">操作</th>';
   wrap.innerHTML='<table><thead><tr>'+heads+"</tr></thead><tbody>"+
-    list.map(x=>'<tr'+(kind==="followup"?' data-followup-row="'+esc(x.id)+'"':"")+'>'+order.map(k=>{
+    list.map(x=>'<tr'+(kind==="followup"?' data-followup-row="'+esc(x.id)+'"':"")+(focusBiz&&focusBiz.kind===kind&&focusBiz.id===x.id?' class="flash" data-biz-row="'+esc(x.id)+'"':"")+'>'+order.map(k=>{
       const c=by[k],cls=((k==="note"?"todo-note ":"")+(c.edit?"editable-cell":"")).trim();
       const attrs=(cls?' class="'+cls+'"':"")+(c.edit?' data-edit-field="'+c.edit+'"':"");
       return "<td"+attrs+">"+c.c(x)+"</td>";
     }).join("")+
       '<td><button class="btn-icon" data-edit-'+key+'="'+esc(x.id)+'" title="编辑">✎</button><button class="btn-icon" data-del-'+key+'="'+esc(x.id)+'" title="删除">🗑</button></td></tr>').join("")+"</tbody></table>";
+  if(focusBiz&&focusBiz.kind===kind){
+    const el=wrap.querySelector('.flash[data-biz-row]');
+    if(el) el.scrollIntoView({block:"center",behavior:"smooth"});
+    setTimeout(()=>{ if(focusBiz&&focusBiz.kind===kind) focusBiz=null; },2600);
+  }
 }
 /* 表头拖动排序 */
 let colDrag=null,lastColDragAt=0;
