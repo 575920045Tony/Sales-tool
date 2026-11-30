@@ -158,8 +158,8 @@ a{color:var(--primary)}
 .role-label{font-size:12px;color:var(--muted);white-space:nowrap}
 .chip{border:1px solid #bfdbfe;background:var(--primary-soft);color:var(--primary-dark);border-radius:20px;padding:3px 11px;font-size:12px;font-weight:600}
 .chip:hover{background:#dbeafe}
-.chip-empty{border:1px dashed #cbd5e1;background:#fff;color:#64748b;border-radius:20px;padding:3px 11px;font-size:12px}
-.chip-free{border:1px dashed #c4b5fd;background:#f5f3ff;color:#6d28d9;border-radius:20px;padding:3px 11px;font-size:12px}
+.chip-empty{border:1px dashed #cbd5e1;background:#fff;color:#64748b;border-radius:20px;padding:3px 11px;font-size:12px;cursor:pointer}
+.chip-empty:hover{border-color:#93c5fd;background:var(--primary-soft);color:var(--primary)}
 .add-row{padding:12px 18px;background:#fcfdff;border-top:1px dashed var(--border)}
 /* ---------- 人员表格 ---------- */
 .table-wrap{overflow:auto;max-width:1400px}
@@ -679,7 +679,7 @@ function normalize(d){
     pr.products=pr.products||[]; pr.note=pr.note||"";
     pr.status=pr.status||"未开始"; pr.progress=Math.max(0,Math.min(100,Number(pr.progress)||0));
     pr.planDate=pr.planDate||""; pr.dueDate=pr.dueDate||"";
-    pr.members=Array.isArray(pr.members)?pr.members.map(m=>typeof m==="string"?{personId:m,personName:"",dept:"未分类"}:{personId:m.personId||"",personName:m.personName||"",dept:m.dept||"未分类"}).filter(m=>m.personId?!!d.people[m.personId]:!!m.personName):[];
+    pr.members=Array.isArray(pr.members)?pr.members.map(m=>typeof m==="string"?{personId:m,dept:"未分类"}:{personId:m.personId||"",dept:m.dept||"未分类"}).filter(m=>d.people[m.personId]):[];
     pr.members.forEach(m=>{ if(m.dept) m.dept=migrateDept(m.dept); });
     pr.products.forEach(pd=>{ pd.roles=pd.roles||{}; ROLES.forEach(r=>{ const v=pd.roles[r[0]]; pd.roles[r[0]]=Array.isArray(v)?v.filter(id=>d.people[id]):(v&&d.people[v]?[v]:[]); }); pd.materials=Array.isArray(pd.materials)?pd.materials:[]; pd.materials.forEach(m=>{ m.brand=m.brand||""; m.model=m.model||""; m.usage=m.usage==null?"":String(m.usage); m.note=m.note||""; m.attachment=m.attachment||null; }); });
   });
@@ -725,12 +725,6 @@ function roleIds(pd,role){
   return v&&state.people[v]?[v]:[];
 }
 function personName(id){ return state.people[id] ? state.people[id].name : ""; }
-/* 项目成员显示名：优先档案关联，其次自由输入的姓名文本 */
-function memberName(m){
-  if(!m) return "";
-  if(m.personId && state.people[m.personId]) return state.people[m.personId].name;
-  return m.personName||"";
-}
 /* 组织节点负责人显示名：优先档案关联，其次自由输入的姓名文本 */
 function orgPersonName(n){
   if(!n) return "";
@@ -745,12 +739,13 @@ function applyOrgPerson(node, personId, textName){
   else if(name){ node.personId=null; node.personName=name; }
   else { node.personId=null; node.personName=""; }
 }
-function personChip(id){
+function personChip(id,anchor){
+  const empty='<span class="chip-empty"'+(anchor?' data-picker-anchor="'+esc(anchor)+'" title="点击选择负责人（可多选）"':'')+'>未分配</span>';
   if(Array.isArray(id)){
     const ids=id.filter(x=>state.people[x]);
-    return ids.length?ids.map(x=>'<button class="chip" data-person-id="'+esc(x)+'">'+esc(state.people[x].name)+'</button>').join(""):'<span class="chip-empty">未分配</span>';
+    return ids.length?ids.map(x=>'<button class="chip" data-person-id="'+esc(x)+'">'+esc(state.people[x].name)+'</button>').join(""):empty;
   }
-  return id && state.people[id] ? '<button class="chip" data-person-id="'+esc(id)+'">'+esc(state.people[id].name)+'</button>' : '<span class="chip-empty">未分配</span>';
+  return id && state.people[id] ? '<button class="chip" data-person-id="'+esc(id)+'">'+esc(state.people[id].name)+'</button>' : empty;
 }
 function updateBackupHint(){
   const el=$("#backupHint"), t=state.meta.lastBackupAt;
@@ -1716,8 +1711,8 @@ function renderProjects(){
   if(!list.length){ wrap.innerHTML='<div class="empty">还没有项目，点击右上角「新建项目」开始</div>'; return; }
   wrap.innerHTML=list.map(pr=>{
     const groups={};
-    (pr.members||[]).forEach((m,i)=>{ const nm=memberName(m); if(!nm) return; const dept=m.dept||"未分类",pid=m.personId&&state.people[m.personId]?m.personId:""; (groups[dept]=groups[dept]||[]).push({nm:nm,id:pid,idx:i}); });
-    const members=Object.keys(groups).map(dept=>'<span class="dept-group"><span class="dept-name">'+esc(dept)+"：</span>"+groups[dept].map(x=>(x.id?'<button class="chip" data-person-id="'+esc(x.id)+'">'+esc(x.nm)+"</button>":'<span class="chip chip-free">'+esc(x.nm)+"</span>")+'<button class="btn-icon" data-del-member="'+esc(pr.id)+"|"+x.idx+'" title="从该部门移除">×</button>').join("")+"</span>").join("");
+    (pr.members||[]).forEach((m,i)=>{ if(!state.people[m.personId]) return; const dept=m.dept||"未分类"; (groups[dept]=groups[dept]||[]).push({id:m.personId,idx:i}); });
+    const members=Object.keys(groups).map(dept=>'<span class="dept-group"><span class="dept-name">'+esc(dept)+"：</span>"+groups[dept].map(x=>'<button class="chip" data-person-id="'+esc(x.id)+'">'+esc(state.people[x.id].name)+"</button>"+'<button class="btn-icon" data-del-member="'+esc(pr.id)+"|"+x.idx+'" title="从该部门移除">×</button>').join("")+"</span>").join("");
     return '<div class="card project-card'+(focusProjectId===pr.id?" flash":"")+'"><div class="project-head"><span class="pname">'+esc(pr.name)+"</span>"+
       '<span class="status '+prStatusCls(pr.status)+'">'+esc(pr.status)+"</span>"+
       '<span class="progress-bar"><i style="width:'+Math.max(0,Math.min(100,pr.progress))+'%"></i></span><span class="muted">'+pr.progress+"%</span>"+
@@ -1728,7 +1723,7 @@ function renderProjects(){
       '<button class="btn btn-sm" data-add-member="'+esc(pr.id)+'">＋ 增减人员</button></div>'+
       pr.products.map(pd=>'<div class="product"><div class="product-head"><span class="prodname">'+esc(pd.name)+"</span><span class=\"prodnote\">"+esc(pd.note||"")+"</span>"+
         '<button class="btn-icon" data-edit-product="'+esc(pr.id)+"|"+esc(pd.id)+'" title="编辑产品">✎</button><button class="btn-icon" data-del-product="'+esc(pr.id)+"|"+esc(pd.id)+'" title="删除产品">🗑</button></div>'+
-        '<div class="role-grid">'+ROLES.map(r=>'<div class="role-cell"><span class="role-label">'+r[1]+"</span>"+'<span class="member-list">'+personChip(roleIds(pd,r[0]))+'</span><button class="btn-icon" data-picker-anchor="'+esc(pr.id)+"|"+esc(pd.id)+"|"+r[0]+'" title="选择负责人（可多选）">⇄</button></div>').join("")+"</div>"+
+        '<div class="role-grid">'+ROLES.map(r=>'<div class="role-cell"><span class="role-label">'+r[1]+"</span>"+'<span class="member-list">'+personChip(roleIds(pd,r[0]),pr.id+"|"+pd.id+"|"+r[0])+'</span><button class="btn-icon" data-picker-anchor="'+esc(pr.id)+"|"+esc(pd.id)+"|"+r[0]+'" title="选择负责人（可多选）">⇄</button></div>').join("")+"</div>"+
         '<div style="padding:8px 0 0"><div class="muted">物料品牌 / 产品型号</div>'+materialRows(pr.id,pd)+'<button class="btn btn-sm" data-add-mat="'+esc(pr.id)+"|"+esc(pd.id)+'">＋ 添加物料</button></div></div>').join("")+
       '<div class="add-row"><button class="btn btn-sm" data-add-product="'+esc(pr.id)+'">＋ 添加产品</button></div></div>';
   }).join("");
@@ -1745,20 +1740,18 @@ $("#addProjectBtn").addEventListener("click",()=>openFormModal({title:"新建项
   save(); render(); toast("已新建项目");
 }}));
 function addMember(prId){
-  openFormModal({title:"安排项目人员",fields:[["personText","人员姓名（可直接输入）","text"],["dept","安排到部门","select:"+DEPTS.join(",")],["customDept","自定义部门（可不填）","text"]],values:{dept:"采购部"},onSubmit:v=>{
-    const pr=state.projects[prId],name=String(v.personText||"").trim();
-    if(!name){ toast("请输入人员姓名",true); return false; }
+  openFormModal({title:"安排项目人员",fields:[["personId","选择人员","select:"],["dept","安排到部门","select:"+DEPTS.join(",")],["customDept","自定义部门（可不填）","text"]],values:{dept:"采购部"},onSubmit:v=>{
+    const pr=state.projects[prId]; if(!v.personId){ toast("请选择人员",true); return false; }
     const dept=v.customDept.trim()||v.dept||"未分类";
-    const m={personId:"",personName:""}; applyOrgPerson(m,null,name);
-    const key=m.personId||m.personName;
     pr.members=pr.members||[];
-    if(pr.members.some(x=>(x.personId||x.personName)===key&&(x.dept||"未分类")===dept)){ toast("该人员已在此部门，可改选其它部门",true); return false; }
-    pr.members.push({personId:m.personId,personName:m.personName,dept:dept});
-    save(); render(); toast("已将 "+memberName(m)+" 安排到"+dept);
+    if(pr.members.some(m=>m.personId===v.personId&&(m.dept||"未分类")===dept)){ toast("该人员已在此部门，可改选其它部门",true); return false; }
+    pr.members.push({personId:v.personId,dept:dept});
+    save(); render(); toast("已将 "+personName(v.personId)+" 安排到"+dept);
   },submitText:"安排"});
-  enablePersonNameCombo($('#modalBody [data-key="personText"]'));
+  setSelOpts($('#modalBody [data-key="personId"]'),Object.values(state.people).map(p=>({v:p.id,l:p.name})),"");
+  enablePersonSearch($('#modalBody [data-key="personId"]'));
   const tip=document.createElement("div"); tip.className="muted"; tip.style.cssText="font-size:12px;margin-top:8px;line-height:1.6";
-  tip.textContent="提示：可直接输入姓名（含档案外人员），输入时也会列出档案名单供选择；同一部门可安排多人，同一人员也可安排到多个部门。";
+  tip.textContent="提示：同一部门可安排多人；同一人员也可安排到多个部门。";
   $("#modalBody").appendChild(tip);
 }
 let pendingMatFile=null;
@@ -1790,6 +1783,8 @@ function editMaterial(prId,pdId,idx){
   });
 }
 $("#projectList").addEventListener("click",e=>{
+  const pa=e.target.closest("[data-picker-anchor]");
+  if(pa&&!e.target.closest("button")){ const [pid,pdid,role]=pa.dataset.pickerAnchor.split("|"); openPersonPicker(pa,pid,pdid,role); return; }
   const b=e.target.closest("button"); if(!b) return;
   if(b.dataset.editProject){ const pr=state.projects[b.dataset.editProject]; openFormModal({title:"编辑项目",fields:projectFormFields(),values:pr,onSubmit:v=>{ if(!v.name.trim())return false; pr.name=v.name.trim(); pr.note=v.note; pr.status=v.status; pr.progress=Math.max(0,Math.min(100,Number(v.progress)||0)); pr.planDate=v.planDate; pr.dueDate=v.dueDate; save(); render(); toast("已保存"); }}); }
   else if(b.dataset.delProject){ const pr=state.projects[b.dataset.delProject]; openChoice("删除项目",'确定删除项目「'+pr.name+"」及其全部产品？",[{label:"取消"},{label:"确认删除",cls:"btn-danger",onClick:()=>{ delete state.projects[pr.id]; save(); render(); toast("已删除项目"); }}]); }
@@ -2721,7 +2716,7 @@ function exportXLSX(handle){
   // Sheet2 项目-人员对应表
   const h2=["项目名称","项目状态","进度(%)","计划日期","截止日期","项目成员（部门）","项目备注","产品名称","产品备注","软件工程师","硬件工程师","项目经理","采购"];
   const rows2=[];
-  const memberText=pr=>(pr.members||[]).map(m=>memberName(m)?(m.dept||"未分类")+"："+memberName(m):"").filter(Boolean).join("、");
+  const memberText=pr=>(pr.members||[]).map(m=>personName(m.personId)?(m.dept||"未分类")+"："+personName(m.personId):"").filter(Boolean).join("、");
   const roleText=pd=>roleIds(pd,"software").map(personName).join("、")+"|"+roleIds(pd,"hardware").map(personName).join("、")+"|"+roleIds(pd,"manager").map(personName).join("、")+"|"+roleIds(pd,"purchasing").map(personName).join("、");
   Object.values(state.projects).forEach(pr=>pr.products.forEach(pd=>{ const r=roleText(pd).split("|"); rows2.push([pr.name,pr.status||"",pr.progress||0,pr.planDate||"",pr.dueDate||"",memberText(pr),pr.note||"",pd.name,pd.note||"",r[0],r[1],r[2],r[3]]); }));
   const ws2=XLSX.utils.aoa_to_sheet([h2].concat(rows2));
