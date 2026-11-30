@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.28 | 2026-11-30 | Make project info view width responsive to full screen |
 | v1.0.27 | 2026-11-30 | Add related quote sample followup and todo info to people archive |
 | v1.0.26 | 2026-11-30 | Remove customer field from quote form and link contact person to archive |
 | v1.0.25 | 2026-11-30 | Add related project info to people archive list and drawer |
