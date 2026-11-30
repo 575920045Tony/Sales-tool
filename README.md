@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.24 | 2026-11-30 | Remove follow-up text summary from material row |
 | v1.0.23 | 2026-11-30 | Add simple follow-up notes to each project material |
 | v1.0.22 | 2026-11-30 | Revert manual member entry and make unassigned chip open person picker |
 | v1.0.21 | 2026-11-30 | Project members support manual name entry beyond archive |
