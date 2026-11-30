@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.32 | 2026-11-30 | Fix top tab order and disable tab drag reorder |
 | v1.0.31 | 2026-11-30 | Remove customer column from quote table header search and excel export |
 | v1.0.30 | 2026-11-30 | Remove remaining toolbar and node hint text |
 | v1.0.29 | 2026-11-30 | Remove org chart operation hint text from toolbar and canvas |
