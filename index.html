@@ -857,7 +857,10 @@ openFormModal=function(opts){ _origOpenForm(opts); bindExtra(opts.extraButtons||
 const _origChoice=openChoice;
 openChoice=function(title,msg,buttons){ _origChoice(title,msg,buttons); bindExtra(buttons); };
 function bindExtra(buttons){ const els=$("#modalFoot").querySelectorAll("[data-extra]"); els.forEach((el,i)=>{ if(buttons[i]&&buttons[i].onClick) el._fn=buttons[i].onClick; }); }
-$("#modalWrap").addEventListener("click",e=>{ if(e.target===$("#modalWrap")) closeModal(); });
+/* 仅当鼠标在遮罩上按下并在遮罩上松开才关闭；拖选文字时松开落到遮罩不会误关 */
+let modalMaskDown=false;
+$("#modalWrap").addEventListener("mousedown",e=>{ modalMaskDown=(e.target===$("#modalWrap")); });
+$("#modalWrap").addEventListener("click",e=>{ if(e.target===$("#modalWrap")&&modalMaskDown){ modalMaskDown=false; closeModal(); return; } modalMaskDown=false; });
 
 /* ==================== 3. 人员档案 + 抽屉 ==================== */
 function renderPeople(){
