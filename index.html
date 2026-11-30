@@ -374,7 +374,6 @@ table tr.flash td{background:#eff6ff;box-shadow:inset 0 2px 0 var(--primary),ins
   <section class="view" id="view-project">
     <div class="view-toolbar">
       <h2>项目信息</h2>
-      <span class="muted">项目 → 产品 → 四类负责人；点击人名查看人员档案</span>
       <span class="spacer"></span>
       <button class="btn btn-primary" id="addProjectBtn">＋ 新建项目</button>
     </div>
@@ -1162,7 +1161,7 @@ function buildGraphContent(exportMode){
     out+='<rect class="node-bg" x="'+x+'" y="'+y+'" width="'+NODE_W+'" height="'+NODE_H+'" rx="10" fill="#ffffff" stroke="'+(p.manual?"#818cf8":"#93c5fd")+'" stroke-width="1.5"'+(p.manual?' stroke-dasharray="5 3"':"")+'/>';
     out+='<path d="M '+(x+10)+' '+(y+30)+' H '+(x+NODE_W-10)+'" stroke="#e5e7eb" stroke-width="1"/>';
     out+='<text x="'+(p.x)+'" y="'+(y+20)+'" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a" font-family="Microsoft YaHei,PingFang SC,Arial,sans-serif">'+esc(trunc(n.name,13))+"</text>";
-    out+='<text x="'+(p.x)+'" y="'+(y+46)+'" text-anchor="middle" font-size="11" fill="'+(note?"#64748b":"#cbd5e1")+'" font-family="Microsoft YaHei,PingFang SC,Arial,sans-serif">'+esc(note||"备注：双击编辑")+"</text>";
+    if(note) out+='<text x="'+(p.x)+'" y="'+(y+46)+'" text-anchor="middle" font-size="11" fill="#64748b" font-family="Microsoft YaHei,PingFang SC,Arial,sans-serif">'+esc(note)+"</text>";
     const pn=orgPersonName(n);
     if(pn){
       const linked=n.personId&&state.people[n.personId];
