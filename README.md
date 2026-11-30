@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.0.22 | 2026-11-30 | Revert manual member entry and make unassigned chip open person picker |
 | v1.0.21 | 2026-11-30 | Project members support manual name entry beyond archive |
 | v1.0.20 | 2026-11-30 | Halve level navigator width with edge auto-hide and expand ancestors on lower level click |
 | v1.0.19 | 2026-11-30 | Status bar becomes clickable level navigator with expand collapse |
