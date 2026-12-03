@@ -25,6 +25,11 @@ a{color:var(--primary)}
 .tab{border:0;background:transparent;padding:7px 16px;border-radius:7px;color:var(--muted);font-weight:600;white-space:nowrap}
 .tab.active{background:#fff;color:var(--primary);box-shadow:0 1px 3px rgba(16,24,40,.12)}
 .tab{cursor:pointer}
+.book-switch{display:flex;align-items:center;gap:4px;padding-left:8px;border-left:1px solid var(--border)}
+.book-label{font-size:12px;color:var(--muted);white-space:nowrap}
+.book-select{border:1px solid var(--border);border-radius:7px;padding:6px 8px;font-size:12px;max-width:180px;background:#fff;color:var(--text)}
+.book-mini{border:1px solid var(--border);background:#fff;color:#475569;border-radius:6px;width:28px;height:28px;line-height:1;font-size:13px;cursor:pointer;padding:0}
+.book-mini:hover{background:var(--primary-soft);color:var(--primary);border-color:#bfdbfe}
 .spacer{flex:1}
 .top-actions{display:flex;align-items:center;gap:8px}
 .btn{border:1px solid var(--border);background:#fff;color:var(--text);padding:7px 13px;border-radius:7px;font-weight:600;white-space:nowrap;transition:.15s}
@@ -297,12 +302,19 @@ table tr.flash td{background:#eff6ff;box-shadow:inset 0 2px 0 var(--primary),ins
 .toast{background:#1f2937;color:#fff;padding:9px 16px;border-radius:8px;box-shadow:var(--shadow);font-size:13px;animation:fade .2s}
 .toast.err{background:var(--danger)}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:760px){.topbar{gap:8px;padding:0 10px;flex-wrap:wrap;height:auto;min-height:56px;padding-top:8px;padding-bottom:8px}.main{height:calc(100vh - 100px);min-height:0}.brand{font-size:15px}.backup-hint{display:none}.tab{padding:6px 10px}.form-grid{grid-template-columns:1fr}}
+@media(max-width:760px){.topbar{gap:8px;padding:0 10px;flex-wrap:wrap;height:auto;min-height:56px;padding-top:8px;padding-bottom:8px}.main{height:calc(100vh - 132px);min-height:0}.brand{font-size:15px}.backup-hint{display:none}.tab{padding:6px 10px}.form-grid{grid-template-columns:1fr}.book-switch{padding-left:0;border-left:0}.book-label{display:none}.book-select{max-width:150px}}
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><span class="brand-mark">组</span><span>组织人事管理工具</span></div>
+  <div class="book-switch">
+    <span class="book-label">套账</span>
+    <select id="bookSelect" class="book-select" title="选择客户套账（每套独立数据）"></select>
+    <button class="book-mini" id="bookAddBtn" title="新建套账">＋</button>
+    <button class="book-mini" id="bookRenameBtn" title="重命名当前套账">✎</button>
+    <button class="book-mini" id="bookDelBtn" title="删除当前套账">🗑</button>
+  </div>
   <nav class="tabs" id="tabs">
     <button class="tab active" data-tab="people">人员档案</button>
     <button class="tab" data-tab="org">组织架构</button>
@@ -320,10 +332,12 @@ table tr.flash td{background:#eff6ff;box-shadow:inset 0 2px 0 var(--primary),ins
       <div class="dropdown-menu" id="exportMenu">
         <button data-export="png">架构图 → PNG 图片</button>
         <button data-export="xlsx">数据 → Excel 表格</button>
-        <button data-export="json">全部数据 → JSON 备份</button>
+        <button data-export="json">当前套账 → JSON 备份</button>
+        <button data-export="jsonall">全部套账 → 打包备份</button>
         <label class="saveas-item" title="勾选后，导出时会先弹出窗口让您选择保存位置和文件名"><input type="checkbox" id="saveAsChk" checked> 自定义保存位置（默认开启）</label>
         <div class="sep"></div>
         <button data-export="import">从 JSON 备份恢复…</button>
+        <button data-export="importall">从套账打包恢复…</button>
         <button data-export="clear" class="btn-danger">清空全部数据</button>
         <div class="sep"></div>
         <div style="padding:5px 11px;font-size:11px;color:#6b7280;line-height:1.5">不勾选时直接下载到默认目录：<br>E:\Workbuddy E<br>（请用桌面链接打开）</div>
@@ -471,6 +485,7 @@ table tr.flash td{background:#eff6ff;box-shadow:inset 0 2px 0 var(--primary),ins
 <div class="picker" id="picker"><input id="pickerSearch" placeholder="搜索姓名 / 部门 / 电话…"><div class="picker-head" id="pickerHead"></div><div id="pickerList"></div><div class="picker-actions"><button id="pickerClear" type="button">清空</button><button id="pickerDone" class="btn btn-sm btn-primary" type="button">确认</button></div></div>
 <div class="toast-box" id="toastBox"></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
+<input type="file" id="importAllFile" accept=".json,application/json" hidden>
 <input type="file" id="peopleExcelFile" accept=".xlsx,.xls,.csv" hidden>
 
 <script>/*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */
@@ -488,6 +503,9 @@ parse_Primary(n.content)}catch(l){}a="/EncryptionInfo";n=Qe.find(e,a);if(!n||!n.
 "use strict";
 /* ==================== 0. 常量与工具 ==================== */
 const STORE_KEY = "org_people_tool_v1";
+/* 套账：一个客户一套独立账，索引保存账本清单与当前账；各账数据独立 key */
+const BOOKS_KEY = "org_people_tool_books_v1";
+const BOOK_DATA_PREFIX = "org_people_tool_book_";
 const NS = "http://www.w3.org/2000/svg";
 const DEFAULT_TAB_ORDER = ["people","org","project","quote","sample","followup","todo"];
 const TAB_LABELS = {people:"人员档案",org:"组织架构",project:"项目信息",quote:"报价明细",sample:"送样明细",followup:"跟进进度",todo:"其它待办"};
@@ -589,7 +607,7 @@ function attLinkHTML(a){
   return "—";
 }
 async function saveAttachmentFromBlob(blob,name,mime){
-  const id=newId("f"), type=mime||blob.type||"application/octet-stream";
+  const id=(booksMeta&&booksMeta.currentId?booksMeta.currentId+"_":"")+newId("f"), type=mime||blob.type||"application/octet-stream";
   await idbPut({id,name:name||"附件",mime:type,size:blob.size,blob});
   return {id,name:name||"附件",mime:type,size:blob.size};
 }
@@ -730,10 +748,109 @@ function normalize(d){
   d.todos.forEach(t=>{ t.title=t.title||""; t.personId=t.personId||""; t.priority=t.priority||"中"; t.dueDate=t.dueDate||""; t.note=t.note||""; t.status=t.status||(t.done?"已完成":"未完成"); t.done=t.status==="已完成"; });
   return d;
 }
-let state;
-function load(){ try{ const raw=localStorage.getItem(STORE_KEY); if(raw){ const d=JSON.parse(raw); if(validState(d)) return normalize(d); } }catch(e){} return demoState(); }
-function save(){ state.meta.updatedAt=new Date().toISOString(); try{ localStorage.setItem(STORE_KEY,JSON.stringify(state)); }catch(e){ toast("保存失败：浏览器存储空间不足",true); } updateBackupHint(); }
+function emptyState(){ return {meta:{version:2,updatedAt:new Date().toISOString(),idCounter:100,lastBackupAt:null,tabOrder:DEFAULT_TAB_ORDER.slice()},org:{rootId:"",nodes:{}},people:{},projects:{},quotes:[],samples:[],followups:[],todos:[]}; }
+/* ===== 套账管理：每个客户一套独立账 ===== */
+let state, booksMeta=null;
+function newBookId(){ return "bk_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7); }
+function bookDataKey(id){ return BOOK_DATA_PREFIX+id; }
+function bookName(id){ const b=booksMeta&&booksMeta.list.find(x=>x.id===id); return b?b.name:""; }
+function loadBooksMeta(){
+  try{ const raw=localStorage.getItem(BOOKS_KEY); if(raw){ const m=JSON.parse(raw); if(m&&Array.isArray(m.list)&&m.list.length&&m.currentId) return m; } }catch(e){}
+  return null;
+}
+function saveBooksMeta(){ try{ localStorage.setItem(BOOKS_KEY,JSON.stringify(booksMeta)); }catch(e){ toast("套账索引保存失败",true); } }
+function initBooks(){
+  booksMeta=loadBooksMeta();
+  if(!booksMeta){
+    /* 迁移：旧版单账数据搬到默认套账 */
+    let d=null;
+    try{ const raw=localStorage.getItem(STORE_KEY); if(raw){ const p=JSON.parse(raw); if(validState(p)) d=normalize(p); } }catch(e){}
+    if(!d) d=demoState();
+    const id=newBookId();
+    booksMeta={list:[{id,name:"默认套账",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}],currentId:id};
+    try{ localStorage.setItem(bookDataKey(id),JSON.stringify(d)); localStorage.removeItem(STORE_KEY); }catch(e){}
+    saveBooksMeta();
+  }
+  if(!booksMeta.list.some(b=>b.id===booksMeta.currentId)) booksMeta.currentId=booksMeta.list[0].id;
+}
+function load(){
+  const id=booksMeta&&booksMeta.currentId;
+  try{ if(id){ const raw=localStorage.getItem(bookDataKey(id)); if(raw){ const d=JSON.parse(raw); if(validState(d)) return normalize(d); } } }catch(e){}
+  return demoState();
+}
+function save(){
+  state.meta.updatedAt=new Date().toISOString();
+  try{
+    const id=booksMeta.currentId;
+    localStorage.setItem(bookDataKey(id),JSON.stringify(state));
+    const b=booksMeta.list.find(x=>x.id===id); if(b) b.updatedAt=state.meta.updatedAt;
+    saveBooksMeta();
+  }catch(e){ toast("保存失败：浏览器存储空间不足",true); }
+  updateBackupHint();
+}
 function newId(p){ state.meta.idCounter=(state.meta.idCounter||0)+1; return p+"_"+state.meta.idCounter; }
+/* 切换套账：先保存当前账，再载入目标账 */
+function switchBook(id,opts={}){
+  if(!booksMeta||id===booksMeta.currentId) return;
+  if(!booksMeta.list.some(b=>b.id===id)){ toast("套账不存在",true); return; }
+  save();
+  booksMeta.currentId=id; saveBooksMeta();
+  state=load();
+  layoutData=null; hoverDropId=null; activeEdge=null;
+  closeDrawer(); closeModal(); closeNodePopover(); hidePicker();
+  renderBookSelect();
+  render();
+  if(currentTab==="org") setTimeout(fitGraph,0);
+  if(!opts.silent) toast("已切换到「"+bookName(id)+"」");
+}
+function createBook(){
+  openFormModal({title:"新建套账",fields:[["name","客户 / 套账名称","text","例如：华南电子"]],onSubmit:v=>{
+    const name=String(v.name||"").trim(); if(!name){ toast("请输入套账名称",true); return false; }
+    if(booksMeta.list.some(b=>b.name===name)){ toast("已存在同名套账",true); return false; }
+    save();
+    const id=newBookId(), now=new Date().toISOString();
+    booksMeta.list.push({id,name,createdAt:now,updatedAt:now});
+    booksMeta.currentId=id; saveBooksMeta();
+    localStorage.setItem(bookDataKey(id),JSON.stringify(emptyState()));
+    state=load();
+    layoutData=null; closeDrawer(); closeModal(); renderBookSelect(); render();
+    if(currentTab==="org") setTimeout(fitGraph,0);
+    toast("已新建套账「"+name+"」");
+  },submitText:"新建"});
+}
+function renameBook(){
+  const id=booksMeta.currentId;
+  openFormModal({title:"重命名套账",fields:[["name","客户 / 套账名称","text"]],values:{name:bookName(id)},onSubmit:v=>{
+    const name=String(v.name||"").trim(); if(!name){ toast("请输入套账名称",true); return false; }
+    if(booksMeta.list.some(b=>b.name===name&&b.id!==id)){ toast("已存在同名套账",true); return false; }
+    const b=booksMeta.list.find(x=>x.id===id); if(b){ b.name=name; b.updatedAt=new Date().toISOString(); }
+    saveBooksMeta(); renderBookSelect(); toast("已重命名为「"+name+"」");
+  },submitText:"保存"});
+}
+function deleteBook(){
+  const id=booksMeta.currentId, name=bookName(id);
+  if(booksMeta.list.length<=1){ toast("至少保留一个套账",true); return; }
+  openChoice("删除套账","将删除套账「"+name+"」及其全部数据，不可撤销。确定继续？建议先打包备份。",[
+    {label:"取消"},
+    {label:"确认删除",cls:"btn-danger",onClick:async()=>{
+      booksMeta.list=booksMeta.list.filter(b=>b.id!==id);
+      try{ localStorage.removeItem(bookDataKey(id)); }catch(e){}
+      booksMeta.currentId=booksMeta.list[0].id; saveBooksMeta();
+      state=load(); layoutData=null; closeDrawer(); closeModal(); renderBookSelect(); render();
+      if(currentTab==="org") setTimeout(fitGraph,0);
+      toast("已删除套账「"+name+"」");
+    }}
+  ]);
+}
+function renderBookSelect(){
+  const sel=$("#bookSelect"); if(!sel) return;
+  sel.innerHTML=booksMeta.list.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+"</option>").join("");
+  sel.value=booksMeta.currentId;
+}
+$("#bookSelect")?.addEventListener("change",e=>switchBook(e.target.value));
+$("#bookAddBtn")?.addEventListener("click",createBook);
+$("#bookRenameBtn")?.addEventListener("click",renameBook);
+$("#bookDelBtn")?.addEventListener("click",deleteBook);
 /* 负责人字段统一读为数组（兼容旧的单字符串数据） */
 function roleIds(pd,role){
   const v=pd&&pd.roles?pd.roles[role]:null;
@@ -2593,8 +2710,8 @@ $("#exportMenu").addEventListener("click",async e=>{
   $("#exportMenu").classList.remove("show");
   const act=b.dataset.export;
   let handle=null;
-  if(wantSaveAs()&&["png","xlsx","json"].indexOf(act)>=0){
-    const name=act==="png"?"组织架构_"+dateStr()+".png":act==="xlsx"?"组织人事数据_"+dateStr()+".xlsx":"组织人事数据备份_"+dateStr()+".json";
+  if(wantSaveAs()&&["png","xlsx","json","jsonall"].indexOf(act)>=0){
+    const name=act==="png"?"组织架构_"+dateStr()+".png":act==="xlsx"?"组织人事数据_"+dateStr()+".xlsx":act==="jsonall"?"全部套账打包_"+dateStr()+".json":"套账备份_"+bookName(booksMeta.currentId)+"_"+dateStr()+".json";
     const picked=await pickSaveTarget(name);
     if(picked.cancelled) return;
     if(picked.unsupported) toast("已弹出系统另存为窗口，请选择保存位置");
@@ -2603,12 +2720,14 @@ $("#exportMenu").addEventListener("click",async e=>{
   if(act==="png") exportPNG(handle);
   else if(act==="xlsx") exportXLSX(handle);
   else if(act==="json") await exportJSON(handle);
+  else if(act==="jsonall") await exportAllBooks(handle);
   else if(act==="import") $("#importFile").click();
+  else if(act==="importall") $("#importAllFile").click();
   else if(act==="clear") clearAll();
 });
-async function exportJSON(handle){
-  state.meta.lastBackupAt=new Date().toISOString(); save();
-  const out=JSON.parse(JSON.stringify(state)), map={}, jobs=[];
+/* 把一份账数据连同其附件打成可保存对象 */
+async function packStateWithAttachments(src){
+  const out=JSON.parse(JSON.stringify(src)), map={}, jobs=[];
   eachAttachment(out,(o,k)=>{
     const a=o[k]; if(!a) return;
     if(a.id) jobs.push(idbGet(a.id).then(async blob=>{
@@ -2618,10 +2737,33 @@ async function exportJSON(handle){
   });
   await Promise.all(jobs);
   out._attachments=map;
-  const name="组织人事数据备份_"+dateStr()+".json";
+  return out;
+}
+async function exportJSON(handle){
+  state.meta.lastBackupAt=new Date().toISOString(); save();
+  const out=await packStateWithAttachments(state);
+  const name="套账备份_"+bookName(booksMeta.currentId)+"_"+dateStr()+".json";
   const blob=new Blob([JSON.stringify(out,null,2)],{type:"application/json;charset=utf-8"});
   if(handle) writeToHandle(handle,blob,name);
-  else { downloadBlob(blob,name); toast("备份已下载（含附件），请妥善保管"); }
+  else { downloadBlob(blob,name); toast("当前套账备份已下载（含附件）"); }
+}
+/* 全部套账打包：每账独立数据 + 附件映射 */
+async function exportAllBooks(handle){
+  save();
+  const books=[];
+  for(const b of booksMeta.list){
+    let raw=null; try{ raw=localStorage.getItem(bookDataKey(b.id)); }catch(e){}
+    if(!raw) continue;
+    let d; try{ d=JSON.parse(raw); }catch(e){ continue; }
+    if(!validState(d)) continue;
+    const packed=await packStateWithAttachments(d);
+    books.push({id:b.id,name:b.name,createdAt:b.createdAt,updatedAt:b.updatedAt,data:packed});
+  }
+  const dump={_booksDump:true,version:1,exportedAt:new Date().toISOString(),currentId:booksMeta.currentId,books:books};
+  const name="全部套账打包_"+dateStr()+".json";
+  const blob=new Blob([JSON.stringify(dump,null,2)],{type:"application/json;charset=utf-8"});
+  if(handle) writeToHandle(handle,blob,name);
+  else { downloadBlob(blob,name); toast("已打包 "+books.length+" 套账（含附件）"); }
 }
 $("#importFile").addEventListener("change",e=>{
   const f=e.target.files[0]; if(!f) return;
@@ -2640,6 +2782,49 @@ $("#importFile").addEventListener("change",e=>{
           }));
           delete state._attachments;
           save(); closeDrawer(); render(); migrateLegacyAttachments(); toast("数据已恢复（含附件）");
+        }catch(err){ toast("恢复失败："+(err.message||err),true); }
+      }}
+    ]);
+  };
+  rd.readAsText(f); e.target.value="";
+});
+/* 从套账打包恢复：覆盖全部套账 */
+$("#importAllFile").addEventListener("change",e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    let d; try{ d=JSON.parse(rd.result); }catch(err){ toast("文件不是有效的 JSON",true); return; }
+    if(!d._booksDump||!Array.isArray(d.books)||!d.books.length){ toast("不是有效的套账打包文件",true); return; }
+    const bad=d.books.find(x=>!x.data||!validState(x.data));
+    if(bad){ toast("打包文件中有损坏的套账数据，未导入",true); return; }
+    openChoice("恢复全部套账","将用打包文件中的 "+d.books.length+" 套账覆盖浏览器现有全部套账（含各单位数据），不可撤销。确定继续？",[
+      {label:"取消"},{label:"确认恢复",cls:"btn-primary",onClick:async()=>{
+        try{
+          save(); // 先保存当前
+          /* 写入附件 */
+          const jobs=[];
+          d.books.forEach(item=>{
+            const map=(item.data&&item.data._attachments)||{};
+            Object.keys(map).forEach(id=>{
+              const a=map[id]||{}, blob=dataURLToBlob(a.data);
+              jobs.push(idbPut({id:id,name:a.name||"附件",mime:a.mime||blob.type||"application/octet-stream",size:a.size||blob.size,blob:blob}).catch(()=>{}));
+            });
+          });
+          await Promise.all(jobs);
+          /* 清掉旧账数据 */
+          booksMeta.list.forEach(b=>{ try{ localStorage.removeItem(bookDataKey(b.id)); }catch(e){} });
+          const list=[];
+          for(const item of d.books){
+            const id=newBookId(), data=normalize(JSON.parse(JSON.stringify(item.data)));
+            delete data._attachments;
+            localStorage.setItem(bookDataKey(id),JSON.stringify(data));
+            list.push({id,name:item.name||"未命名套账",createdAt:item.createdAt||new Date().toISOString(),updatedAt:item.updatedAt||new Date().toISOString()});
+          }
+          booksMeta={list:list,currentId:list.some(b=>b.id===d.currentId)?d.currentId:list[0].id};
+          saveBooksMeta();
+          state=load(); layoutData=null; closeDrawer(); closeModal(); renderBookSelect(); render();
+          if(currentTab==="org") setTimeout(fitGraph,0);
+          toast("已恢复 "+list.length+" 套账");
         }catch(err){ toast("恢复失败："+(err.message||err),true); }
       }}
     ]);
@@ -2762,10 +2947,11 @@ $("#peopleExcelFile").addEventListener("change",e=>{
   rd.readAsArrayBuffer(f);
 });
 function clearAll(){
-  openChoice("清空全部数据","将删除浏览器中保存的全部组织、项目和人员数据（不可撤销）。建议先导出 JSON 备份。确定清空？",[
+  openChoice("清空当前套账","将删除套账「"+bookName(booksMeta.currentId)+"」内的全部组织、人员和业务数据（不可撤销），其它套账不受影响。建议先导出备份。确定清空？",[
     {label:"取消"},{label:"确认清空",cls:"btn-danger",onClick:()=>{
-      state={meta:{version:2,updatedAt:new Date().toISOString(),idCounter:0,lastBackupAt:null,tabOrder:(state.meta.tabOrder||DEFAULT_TAB_ORDER).slice(),quoteCols:[],sampleCols:[],followupCols:[],peopleCols:[],todoCols:[]},org:{rootId:"",nodes:{}},people:{},projects:{},quotes:[],samples:[],followups:[],todos:[]};
-      localStorage.removeItem(STORE_KEY); idbClear().catch(()=>{}); save(); closeDrawer(); layoutData=null; render(); toast("数据已清空（含本地附件）");
+      state=emptyState();
+      try{ localStorage.removeItem(bookDataKey(booksMeta.currentId)); }catch(e){}
+      save(); closeDrawer(); layoutData=null; render(); toast("当前套账数据已清空");
     }}
   ]);
 }
@@ -2866,8 +3052,10 @@ function exportXLSX(handle){
 }
 
 /* ==================== 7. 初始化 ==================== */
+initBooks();
 state=load();
 updateBackupHint();
+renderBookSelect();
 applyTabOrder();
 switchTab("org");
 migrateLegacyAttachments();
