@@ -48,6 +48,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.1.24 | 2026-12-05 | 备份脚本升级为多文件版（Git Data API 增量提交） |
 | v1.1.23 | 2026-12-04 | Move book storage from localStorage to IndexedDB (5MB cap removed): auto-migrate existing books, in-memory cache + debounced persistence, quota-aware restore |
 | v1.1.22 | 2026-12-04 | Fix package restore failing on storage quota: capacity pre-check, transactional write with full rollback, keep original book ids |
 | v1.1.21 | 2026-12-04 | Add hash routing (`#project`/`#quote`…) so the sales workbench iframe can deep-link to a tab |
