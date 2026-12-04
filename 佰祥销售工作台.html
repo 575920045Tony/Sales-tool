@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>佰祥电子 · 销售工作台</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#0f1c2b;background:#f4f6f9;overflow:hidden}
+.app{display:flex;height:100vh}
+/* ===== 侧边栏 ===== */
+.side{position:relative;width:var(--side-w,240px);flex:0 0 var(--side-w,240px);background:#0f2233;display:flex;flex-direction:column;color:#9fb3c8;transition:width .26s cubic-bezier(.4,0,.2,1),flex-basis .26s;z-index:30}
+body.rsz .side{transition:none}
+body.rsz{user-select:none;cursor:col-resize}
+.brand{display:flex;align-items:center;gap:10px;padding:18px 12px 14px;min-height:64px;flex:0 0 auto}
+.logo{width:30px;height:30px;flex:0 0 30px;border-radius:8px;background:linear-gradient(135deg,#2f8ed6,#1a5b93);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.brand-txt{min-width:0;overflow:hidden;white-space:nowrap;transition:opacity .16s,transform .24s}
+.brand-txt b{display:block;color:#fff;font-size:15px;letter-spacing:.6px;line-height:1.25}
+.brand-txt i{font-style:normal;font-size:9px;letter-spacing:1.7px;color:#5d7891}
+.fold-btn{margin-left:auto;flex:0 0 24px;width:24px;height:24px;border:0;background:transparent;color:#7d94a9;border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:.55;transition:opacity .16s,background .16s,color .16s}
+.fold-btn:hover{opacity:1;background:rgba(255,255,255,.1);color:#fff}
+.fold-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav{position:relative;flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 8px 12px}
+.ind{position:absolute;left:8px;right:8px;top:0;height:36px;border-radius:8px;background:linear-gradient(90deg,rgba(58,140,205,.32),rgba(58,140,205,.1));border-left:3px solid #3b9ad9;pointer-events:none;opacity:0;z-index:0;transition:transform .34s cubic-bezier(.34,1.02,.4,1),height .34s,opacity .18s,border-left-width .2s}
+.group{position:relative}
+.nav-item{position:relative;z-index:1;display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;cursor:pointer;color:#c7d6e4;font-size:13px;white-space:nowrap;transition:color .16s,background .16s}
+.nav-item:hover{background:rgba(255,255,255,.055);color:#fff}
+.nav-item.on{color:#fff}
+.ico{flex:0 0 18px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;opacity:.82;transition:opacity .16s}
+.nav-item:hover .ico,.nav-item.on .ico{opacity:1}
+.ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lbl{flex:1;min-width:0;overflow:hidden;white-space:nowrap;transition:opacity .16s,transform .24s}
+.arw{flex:0 0 auto;display:flex;opacity:.45;transition:transform .26s,opacity .16s}
+.arw svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.group.open>.nav-item .arw{transform:rotate(180deg);opacity:.7}
+.sub{position:relative;z-index:1;max-height:0;overflow:hidden;transition:max-height .3s cubic-bezier(.4,0,.2,1)}
+.group.open>.sub{max-height:420px}
+.sub a{display:block;padding:7px 10px 7px 38px;font-size:12.5px;color:#8fa6ba;border-radius:7px;cursor:pointer;white-space:nowrap;opacity:0;transform:translateY(-6px);transition:opacity .2s,transform .26s,color .15s,background .15s}
+.group.open>.sub a{opacity:1;transform:none}
+.group.open>.sub a:nth-child(1){transition-delay:.02s}
+.group.open>.sub a:nth-child(2){transition-delay:.055s}
+.group.open>.sub a:nth-child(3){transition-delay:.09s}
+.group.open>.sub a:nth-child(4){transition-delay:.125s}
+.group.open>.sub a:nth-child(5){transition-delay:.16s}
+.group.open>.sub a:nth-child(6){transition-delay:.195s}
+.group.open>.sub a:nth-child(7){transition-delay:.23s}
+.sub a:hover{color:#fff;background:rgba(255,255,255,.055)}
+.sub a.on{color:#fff;font-weight:600;position:relative}
+.sub a.on::before{content:'';position:absolute;left:23px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:#4da3e0;box-shadow:0 0 0 3px rgba(77,163,224,.16)}
+.foot{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.07);font-size:11px;color:#5d7891}
+.foot-info{flex:1;min-width:0;overflow:hidden;white-space:nowrap;transition:opacity .16s,transform .24s}
+.foot-info a{color:#8fa6ba;cursor:pointer;text-decoration:underline;margin-left:8px}
+.collapse-btn{flex:0 0 26px;width:26px;height:26px;border:0;background:rgba(255,255,255,.06);color:#8fa6ba;border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.16s}
+.collapse-btn:hover{background:rgba(255,255,255,.13);color:#fff}
+.collapse-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;transition:transform .26s}
+.side.collapsed .collapse-btn svg{transform:rotate(180deg)}
+.resizer{position:absolute;top:0;right:-3px;width:6px;height:100%;cursor:col-resize;z-index:40}
+.resizer::after{content:'';position:absolute;top:0;bottom:0;left:2px;width:2px;background:transparent;transition:background .15s}
+.resizer:hover::after{background:rgba(59,154,217,.75)}
+/* 折叠态：文字自然退场，图标居中 */
+.side.collapsed{width:64px;flex-basis:64px}
+.side.collapsed .brand{justify-content:center;padding:18px 0 14px;gap:0}
+.side.collapsed .brand-txt{opacity:0;transform:translateX(-10px);width:0;pointer-events:none}
+.side.collapsed .fold-btn{display:none}
+.side.collapsed .nav{padding:6px 12px 12px;overflow:visible}
+.side.collapsed .nav-item{justify-content:center;padding:0;gap:0}
+.side.collapsed .lbl{opacity:0;transform:translateX(-10px);width:0;pointer-events:none}
+.side.collapsed .arw{opacity:0;width:0;overflow:hidden;transform:none}
+.side.collapsed .ind{left:12px;right:12px;border-left-width:0;border-radius:8px}
+.side.collapsed .sub{position:absolute;left:calc(100% + 10px);top:0;width:188px;max-height:0;opacity:0;padding:0;background:#132a3f;border:1px solid rgba(255,255,255,.07);border-radius:10px;box-shadow:0 16px 38px rgba(0,0,0,.42);transition:max-height .22s ease,opacity .16s,padding .22s ease}
+.side.collapsed .group.fly>.sub{max-height:400px;opacity:1;padding:6px}
+.side.collapsed .sub a{padding:8px 12px;opacity:0;transform:none;transition:opacity .12s,background .15s,color .15s}
+.side.collapsed .group.fly>.sub a{opacity:1}
+.side.collapsed .foot{justify-content:center;padding:10px 0}
+.side.collapsed .foot-info{opacity:0;width:0;pointer-events:none}
+.side.collapsed .resizer{display:none}
+.main{flex:1;overflow-y:auto;padding:24px 28px 60px}
+.main.flush{padding:0;overflow:hidden}
+.main.flush .wrap{max-width:none;height:100%}
+.embed{height:100%;display:flex;flex-direction:column}
+.embed-bar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:7px 14px;background:#fff;border-bottom:1px solid #e4e9ef;font-size:12.5px;color:#33475b;white-space:nowrap;overflow:hidden}
+.embed-bar b{font-weight:600;flex:0 0 auto}
+.embed-bar .mut{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.embed-bar .btn{flex:0 0 auto}
+.embed-frame{flex:1;width:100%;border:0;display:block;background:#fff}
+.wrap{max-width:1220px;margin:0 auto}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
+.ph h2{font-size:19px;font-weight:600}
+.ph p{font-size:12.5px;color:#64748b;margin-top:4px}
+.btn{height:32px;padding:0 14px;border:1px solid #d5dde6;background:#fff;border-radius:6px;font-size:13px;color:#33475b;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#b8c5d3;background:#f8fafc}
+.btn.pri{background:#1f6fb2;border-color:#1f6fb2;color:#fff}
+.btn.pri:hover{background:#175a92;border-color:#175a92}
+.btn.dg{color:#c33;border-color:#eccfcf}
+.btn.sm{height:26px;padding:0 9px;font-size:12px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;line-height:1}
+.card{background:#fff;border:1px solid #e4e9ef;border-radius:10px;margin-bottom:16px;overflow:hidden}
+.card>h3{font-size:13.5px;font-weight:600;padding:14px 18px;border-bottom:1px solid #eef1f5;display:flex;justify-content:space-between;align-items:center}
+.card>h3 span{font-size:11.5px;font-weight:400;color:#94a3b8}
+.cb{padding:16px 18px}
+table{width:100%;border-collapse:collapse}
+.card table:not(.cal){min-width:720px}
+@media(max-width:860px){.card{overflow-x:auto}}
+th{text-align:left;font-size:12px;color:#64748b;font-weight:500;padding:9px 14px;border-bottom:1px solid #e4e9ef;background:#fafbfc;white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid #eef1f5;font-size:13px;vertical-align:middle}
+tbody tr:hover td{background:#f8fafc}
+tbody tr:last-child td{border-bottom:0}
+.bd{display:inline-block;padding:1px 8px;border-radius:9px;font-size:11.5px;color:#fff;white-space:nowrap;line-height:18px}
+.mut{color:#94a3b8;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.st{background:#fff;border:1px solid #e4e9ef;border-radius:10px;padding:14px 16px}
+.st b{display:block;font-size:22px;font-weight:600;letter-spacing:.5px}
+.st span{font-size:12px;color:#64748b}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:10px 14px;font-size:13px}
+.kv dt{color:#64748b}
+.empty{padding:36px;text-align:center;color:#94a3b8;font-size:13px}
+.mask{position:fixed;inset:0;background:rgba(15,28,43,.42);display:none;align-items:center;justify-content:center;z-index:99}
+.mask.on{display:flex}
+.dlg{background:#fff;border-radius:12px;width:540px;max-width:94vw;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+.dlg.wide{width:820px}
+.dlg-h{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #eef1f5}
+.dlg-h h3{font-size:15px;font-weight:600}
+.dlg-h i{font-style:normal;cursor:pointer;color:#94a3b8;font-size:16px}
+.dlg-b{padding:18px 20px;overflow-y:auto}
+.dlg-f{display:flex;gap:8px;padding:14px 20px;border-top:1px solid #eef1f5;align-items:center}
+.dlg-f .sp{flex:1}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin-bottom:12px}
+.fd{display:block;margin-bottom:12px}
+.fgrid .fd{margin-bottom:0}
+.fd span{display:block;font-size:12px;color:#64748b;margin-bottom:4px}
+.fd input,.fd select,.fd textarea{width:100%;border:1px solid #d5dde6;border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;color:#0f1c2b;background:#fff}
+.fd input:focus,.fd select:focus,.fd textarea:focus{outline:0;border-color:#1f6fb2}
+.cal{width:100%;border-collapse:collapse;table-layout:fixed}
+.cal th{text-align:center;padding:8px 0;font-size:12px;color:#64748b;background:#fafbfc}
+.cal td{border:1px solid #eef1f5;height:92px;vertical-align:top;padding:5px 6px;font-size:12px;overflow:hidden}
+.cal .d{font-size:12px;color:#64748b}
+.cal .d.t{color:#1f6fb2;font-weight:600}
+.cal .ev{display:block;font-size:11px;padding:1px 5px;border-radius:4px;margin-top:3px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+.cal .add{color:#cbd5e1;font-size:12px;cursor:pointer;display:none;float:right}
+.cal td:hover .add{display:inline}
+.kan{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px;align-items:flex-start}
+.col{flex:0 0 232px;background:#f7f9fb;border:1px solid #e8edf3;border-radius:10px;min-height:180px}
+.col.over{background:#eef6fd;border-color:#8fc0e4}
+.col-h{padding:10px 12px;font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e8edf3}
+.col-h em{font-style:normal;font-size:11px;color:#94a3b8;font-weight:400}
+.col-b{padding:8px;min-height:120px}
+.kc{background:#fff;border:1px solid #e4e9ef;border-radius:8px;padding:10px 11px;margin-bottom:8px;cursor:grab;box-shadow:0 1px 2px rgba(15,28,43,.04)}
+.kc:hover{border-color:#c3d3e2}
+.kc b{display:block;font-size:13px;font-weight:600;margin-bottom:3px}
+.kc .m{font-size:11.5px;color:#64748b;display:flex;justify-content:space-between;margin-top:4px}
+.bar{height:8px;background:#eef1f5;border-radius:5px;overflow:hidden;flex:1}
+.bar i{display:block;height:100%;border-radius:5px}
+.rowbar{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:12.5px}
+.rowbar .nm{width:110px;flex:0 0 110px;color:#33475b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rowbar .vl{width:56px;flex:0 0 56px;text-align:right;color:#64748b}
+.tip{background:#eef6fd;border:1px solid #cfe4f5;color:#1c5f96;font-size:12.5px;padding:9px 14px;border-radius:8px;margin-bottom:14px}
+.linegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.linegrid>div{border:1px solid #eef1f5;border-radius:8px;padding:12px 14px;cursor:pointer;transition:.15s}
+.linegrid>div:hover{border-color:#c3d3e2;background:#fafcfe}
+@media(max-width:900px){.linegrid{grid-template-columns:1fr}}
+.tb{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.tb input,.tb select{height:32px;border:1px solid #d5dde6;border-radius:6px;padding:0 10px;font-size:13px;font-family:inherit}
+.tb input{width:220px}
+.log{font-size:12.5px;padding:7px 0;border-bottom:1px dashed #eef1f5}
+.log span{color:#94a3b8;margin-right:8px}
+*{scrollbar-width:none;-ms-overflow-style:none}
+*::-webkit-scrollbar{width:0;height:0;display:none}
+@media(max-width:1180px){.stats{grid-template-columns:repeat(2,1fr)}.ph h2{font-size:18px}}
+@media(max-width:860px){
+ .main{padding:18px 16px 50px}
+ .card>h3 span{display:none}
+ .stats{grid-template-columns:1fr 1fr}
+ .st b{font-size:19px}
+ .fgrid{grid-template-columns:1fr}
+ .dlg,.dlg.wide{width:94vw}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="brand">
+      <span class="logo">佰</span>
+      <div class="brand-txt"><b>佰祥电子</b><i>SALES WORKBENCH</i></div>
+      <button class="fold-btn" onclick="collapseAll()" title="收起全部子菜单">
+        <svg viewBox="0 0 24 24"><path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/></svg>
+      </button>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="ind" id="ind"></div>
+
+      <div class="group">
+        <div class="nav-item" onclick="itemClick(this)">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg></span>
+          <span class="lbl">佰祥电子</span>
+          <span class="arw"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+        </div>
+        <div class="sub"><a data-v="company" onclick="go('company')">公司简介</a></div>
+      </div>
+
+      <div class="group">
+        <div class="nav-item" onclick="itemClick(this)">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span>
+          <span class="lbl">产品线</span>
+          <span class="arw"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+        </div>
+        <div class="sub">
+          <a data-v="line:silergy" onclick="go('line:silergy')">矽力杰</a>
+          <a data-v="line:nationz" onclick="go('line:nationz')">国民技术</a>
+          <a data-v="line:crmicro" onclick="go('line:crmicro')">华润微</a>
+          <a data-v="line:injoinic" onclick="go('line:injoinic')">英集芯</a>
+          <a data-v="line:southchip" onclick="go('line:southchip')">南芯</a>
+          <a data-v="line:other" onclick="go('line:other')">其它产线</a>
+        </div>
+      </div>
+
+      <div class="nav-item" data-v="customers" onclick="itemClick(this)">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        <span class="lbl">客户管理</span>
+      </div>
+
+      <div class="nav-item" data-v="calendar" onclick="itemClick(this)">
+        <span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+        <span class="lbl">日程安排</span>
+      </div>
+
+      <div class="nav-item" data-v="projects" onclick="itemClick(this)">
+        <span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span>
+        <span class="lbl">项目管理</span>
+      </div>
+
+      <div class="nav-item" data-v="stats" onclick="itemClick(this)">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M6 21V11"/><path d="M12 21V5"/><path d="M18 21v-7"/></svg></span>
+        <span class="lbl">数据统计</span>
+      </div>
+    </nav>
+    <div class="foot">
+      <div class="foot-info" id="foot"></div>
+      <button class="collapse-btn" onclick="toggleCollapse()" title="折叠 / 展开侧栏">
+        <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+    </div>
+    <div class="resizer" id="resizer" title="拖动调整宽度"></div>
+  </aside>
+  <main class="main"><div class="wrap" id="work"></div></main>
+</div>
+<div class="mask" id="mask"></div>
+<script>
+const KEY='bx_sales_wb_v1';
+const PHASES=['初步接触','需求确认','送样中','测试验证','小批量','量产','暂缓','流失'];
+const PC={'初步接触':'#8fa3b8','需求确认':'#1f6fb2','送样中':'#7c5cd6','测试验证':'#c07a1a','小批量':'#0f9d76','量产':'#0b7a4b','暂缓':'#94a3b8','流失':'#d64545'};
+const TC={'拜访':'#1f6fb2','电话':'#0f9d76','评审':'#7c5cd6','联动':'#c07a1a','内部':'#8fa3b8'};
+const BRANDS=[
+ {k:'silergy',n:'矽力杰',e:'Silergy',d:'DC-DC 转换器、电池管理、LED 驱动、过压/过流保护'},
+ {k:'nationz',n:'国民技术',e:'Nationz',d:'通用 MCU、安全芯片、电机控制'},
+ {k:'crmicro',n:'华润微',e:'CRM',d:'MOSFET、IGBT、功率器件、电源管理'},
+ {k:'injoinic',n:'英集芯',e:'Injoinic',d:'移动电源 SoC、快充协议、无线充电'},
+ {k:'southchip',n:'南芯',e:'Southchip',d:'充电管理、电荷泵、AC-DC、无线充电'},
+ {k:'other',n:'其它产线',e:'Others',d:'韦尔及其它补充代理线'}
+];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const uid=()=>Math.random().toString(36).slice(2,9);
+const off=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const TODAY=ymd(new Date());
+
+function seed(){
+ return{
+  profile:{full:'',founded:'',addr:'',scope:'',team:'',about:''},
+  customers:[
+   {id:'c1',name:'示例客户 · 深圳某充电器厂',ind:'充电类',contact:'张工',phone:'',lines:['南芯','矽力杰'],phase:'送样中',est:30,next:off(3),note:'示例数据，可直接删除',
+    projects:[{id:'p1',name:'65W 氮化镓快充',line:'南芯',part:'',phase:'送样中',qty:'50000'}],logs:[{t:TODAY,x:'寄样 5pcs，等测试反馈'}]},
+   {id:'c2',name:'示例客户 · 东莞某小家电厂',ind:'小家电',contact:'李经理',phone:'',lines:['国民技术'],phase:'需求确认',est:12,next:off(1),note:'示例数据，可直接删除',
+    projects:[],logs:[]}
+  ],
+  events:[
+   {id:'e1',date:off(3),time:'10:00',title:'送样中跟进 · 深圳某充电器厂',type:'联动',cid:'c1',done:false},
+   {id:'e2',date:off(1),time:'14:30',title:'需求沟通 · 东莞某小家电厂',type:'拜访',cid:'c2',done:false}
+  ],
+  parts:{silergy:[],nationz:[],crmicro:[],injoinic:[],southchip:[],other:[]}
+ };
+}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){S=seed()}
+if(!S.parts)S=seed();
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+let cur='company',calY=new Date().getFullYear(),calM=new Date().getMonth();
+let fkw='',fst='',ckw='',cst='';
+
+/* ===== 侧边栏：折叠 / 拖宽 / 手风琴 / 滑动指示器 ===== */
+const SIDE_KEY='bx_side_v1';
+let sideCfg={w:240,collapsed:false};
+try{Object.assign(sideCfg,JSON.parse(localStorage.getItem(SIDE_KEY)||'{}'))}catch(e){}
+
+function applySide(){
+ document.documentElement.style.setProperty('--side-w',sideCfg.w+'px');
+ document.getElementById('side').classList.toggle('collapsed',!!sideCfg.collapsed);
+ localStorage.setItem(SIDE_KEY,JSON.stringify(sideCfg));
+ /* 展开时自动打开当前视图所在分组，避免"选中的菜单看不见" */
+ if(!sideCfg.collapsed&&cur){
+  const t=document.querySelector('.sub a[data-v="'+cur+'"]');
+  if(t){const g=t.closest('.group');if(g&&!g.classList.contains('open'))openGroup(g)}
+ }
+ setTimeout(moveIndicator,280);
+}
+function toggleCollapse(){
+ sideCfg.collapsed=!sideCfg.collapsed;
+ closeFly();
+ applySide();
+}
+function closeFly(){document.querySelectorAll('.group.fly').forEach(g=>g.classList.remove('fly'))}
+function collapseAll(){
+ const open=document.querySelectorAll('.group.open');
+ if(!open.length)return;
+ open.forEach(g=>g.classList.remove('open'));
+ closeFly();
+ setTimeout(moveIndicator,340);
+}
+function itemClick(el){
+ const g=el.closest('.group');
+ const hasSub=g&&g.querySelector('.sub');
+ if(sideCfg.collapsed){
+  if(hasSub){
+   const was=g.classList.contains('fly');
+   closeFly();
+   if(!was)g.classList.add('fly');
+   return;
+  }
+  if(el.dataset.v)go(el.dataset.v);
+  return;
+ }
+ if(hasSub){toggleGroup(g);return}
+ if(el.dataset.v)go(el.dataset.v);
+}
+function toggleGroup(g){
+ if(g.classList.contains('open'))g.classList.remove('open');
+ else openGroup(g);
+ setTimeout(moveIndicator,340);
+}
+function openGroup(g){
+ document.querySelectorAll('.group.open').forEach(x=>{if(x!==g)x.classList.remove('open')});
+ g.classList.add('open');
+ setTimeout(moveIndicator,340);
+}
+function anchorEl(){
+ const s=document.querySelector('.sub a[data-v="'+cur+'"]');
+ if(s){const g=s.closest('.group');if(g){const n=g.querySelector('.nav-item');if(n)return n}}
+ return document.querySelector('.nav-item[data-v="'+cur+'"]');
+}
+function moveIndicator(){
+ const ind=document.getElementById('ind'),el=anchorEl(),nav=document.getElementById('nav');
+ if(!ind||!nav)return;
+ if(!el){ind.style.opacity=0;return}
+ const nr=nav.getBoundingClientRect(),r=el.getBoundingClientRect();
+ ind.style.opacity=1;
+ ind.style.height=r.height+'px';
+ ind.style.transform='translateY('+(r.top-nr.top+nav.scrollTop)+'px)';
+}
+function go(v){
+ cur=v;
+ document.querySelectorAll('[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+ const t=document.querySelector('.sub a[data-v="'+v+'"]');
+ if(t&&!sideCfg.collapsed){const g=t.closest('.group');if(g&&!g.classList.contains('open'))openGroup(g)}
+ closeFly();
+ render();
+ moveIndicator();
+ document.querySelector('.main').scrollTop=0;
+}
+/* 拖拽调整侧栏宽度 */
+(function(){
+ const rz=document.getElementById('resizer');
+ if(!rz)return;
+ let drag=false,sx=0,sw=0;
+ rz.addEventListener('mousedown',e=>{
+  if(sideCfg.collapsed)return;
+  drag=true;sx=e.clientX;sw=sideCfg.w;
+  document.body.classList.add('rsz');e.preventDefault();
+ });
+ rz.addEventListener('dblclick',()=>{
+  if(sideCfg.collapsed)return;
+  sideCfg.w=240;
+  document.documentElement.style.setProperty('--side-w','240px');
+  localStorage.setItem(SIDE_KEY,JSON.stringify(sideCfg));
+  moveIndicator();
+ });
+ document.addEventListener('mousemove',e=>{
+  if(!drag)return;
+  sideCfg.w=Math.max(180,Math.min(420,sw+(e.clientX-sx)));
+  document.documentElement.style.setProperty('--side-w',sideCfg.w+'px');
+  moveIndicator();
+ });
+ document.addEventListener('mouseup',()=>{
+  if(!drag)return;
+  drag=false;document.body.classList.remove('rsz');
+  localStorage.setItem(SIDE_KEY,JSON.stringify(sideCfg));
+ });
+})();
+document.addEventListener('click',e=>{if(!e.target.closest('.side'))closeFly()});
+window.addEventListener('resize',()=>moveIndicator());
+
+function closeDlg(){const m=document.getElementById('mask');m.className='mask';m.innerHTML=''}
+function dialog(title,body,onSave,onDel,wide){
+ const m=document.getElementById('mask');m.className='mask on';
+ m.innerHTML='<div class="dlg'+(wide?' wide':'')+'"><div class="dlg-h"><h3>'+title+'</h3><i onclick="closeDlg()">✕</i></div>'+
+ '<form id="df"><div class="dlg-b">'+body+'</div><div class="dlg-f">'+
+ (onDel?'<button type="button" class="btn dg" id="ddel">删除</button>':'')+
+ '<span class="sp"></span><button type="button" class="btn" onclick="closeDlg()">取消</button>'+
+ '<button type="submit" class="btn pri">保存</button></div></form></div>';
+ document.getElementById('df').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const o={};f.forEach((v,k)=>o[k]=v);onSave(o);closeDlg();};
+ if(onDel)document.getElementById('ddel').onclick=()=>{if(confirm('确认删除？此操作不可恢复')){onDel();closeDlg();}};
+}
+const fd=(l,n,v,ph)=>'<label class="fd"><span>'+l+'</span><input name="'+n+'" value="'+esc(v)+'" placeholder="'+esc(ph||'')+'"></label>';
+const fdt=(l,n,v)=>'<label class="fd"><span>'+l+'</span><input type="date" name="'+n+'" value="'+esc(v)+'"></label>';
+const fta=(l,n,v,ph)=>'<label class="fd"><span>'+l+'</span><textarea name="'+n+'" rows="3" placeholder="'+esc(ph||'')+'">'+esc(v)+'</textarea></label>';
+const fsel=(l,n,v,arr)=>'<label class="fd"><span>'+l+'</span><select name="'+n+'">'+arr.map(a=>'<option'+(a===v?' selected':'')+'>'+esc(a)+'</option>').join('')+'</select></label>';
+const badge=p=>'<span class="bd" style="background:'+(PC[p]||'#94a3b8')+'">'+esc(p)+'</span>';
+
+function render(){
+ const m=document.querySelector('.main');
+ m.classList.toggle('flush',cur==='customers'||cur==='projects');
+ const w=document.getElementById('work');
+ if(cur==='company')w.innerHTML=vCompany();
+ else if(cur.indexOf('line:')===0)w.innerHTML=vLine(cur.slice(5));
+ else if(cur==='customers')w.innerHTML=vCustomers();
+ else if(cur==='calendar')w.innerHTML=vCalendar();
+ else if(cur==='projects')w.innerHTML=vProjects();
+ else if(cur==='stats')w.innerHTML=vStats();
+}
+
+/* ---------- 公司简介 ---------- */
+function vCompany(){
+ const p=S.profile,c=S.customers;
+ const on=c.filter(x=>x.phase!=='量产'&&x.phase!=='流失'&&x.phase!=='暂缓').length;
+ const mp=c.filter(x=>x.phase==='量产').length;
+ const me=S.events.filter(e=>e.date.slice(0,7)===TODAY.slice(0,7)).length;
+ const amt=c.reduce((a,b)=>a+(+b.est||0),0).toFixed(1);
+ let s='<div class="ph"><div><h2>公司简介</h2><p>佰祥电子 · 国产电源与功率器件代理</p></div>'+
+ '<button class="btn pri" onclick="editProfile()">编辑企业档案</button></div>';
+ s+='<div class="stats">'+
+ '<div class="st"><b>'+on+'</b><span>在跟客户</span></div>'+
+ '<div class="st"><b>'+mp+'</b><span>量产客户</span></div>'+
+ '<div class="st"><b>'+me+'</b><span>本月日程</span></div>'+
+ '<div class="st"><b>¥'+amt+'万</b><span>预估月需求合计</span></div></div>';
+ s+='<div class="card"><h3>企业档案<span>未填字段请补充，不做预填以免与实际不符</span></h3><div class="cb"><dl class="kv">'+
+ '<dt>公司全称</dt><dd>'+(esc(p.full)||'<span class="mut">待补充</span>')+'</dd>'+
+ '<dt>成立时间</dt><dd>'+(esc(p.founded)||'<span class="mut">待补充</span>')+'</dd>'+
+ '<dt>办公地址</dt><dd>'+(esc(p.addr)||'<span class="mut">待补充</span>')+'</dd>'+
+ '<dt>主营范围</dt><dd>'+(esc(p.scope)||'<span class="mut">待补充</span>')+'</dd>'+
+ '<dt>团队规模</dt><dd>'+(esc(p.team)||'<span class="mut">待补充</span>')+'</dd>'+
+ '</dl></div></div>';
+ s+='<div class="card"><h3>代理产线</h3><div class="cb linegrid">'+
+ BRANDS.map(b=>'<div onclick="go(\'line:'+b.k+'\')">'+
+ '<b style="font-size:13.5px">'+b.n+'</b> <span class="mut">'+b.e+'</span>'+
+ '<div class="mut" style="margin-top:4px;line-height:1.5">'+b.d+'</div></div>').join('')+'</div></div>';
+ s+='<div class="card"><h3>公司介绍</h3><div class="cb">'+(esc(p.about)?'<div style="white-space:pre-wrap;font-size:13px;color:#33475b">'+esc(p.about)+'</div>':'<div class="empty">未填写。点击右上「编辑企业档案」补充对外介绍口径。</div>')+'</div></div>';
+ return s;
+}
+function editProfile(){
+ const p=S.profile;
+ dialog('编辑企业档案',
+ '<div class="fgrid">'+fd('公司全称','full',p.full)+fd('成立时间','founded',p.founded)+
+ fd('办公地址','addr',p.addr)+fd('团队规模','team',p.team)+'</div>'+
+ fd('主营范围','scope',p.scope,'如：国产电源管理/功率器件代理')+
+ fta('公司介绍（对客口径）','about',p.about,'用于报价函、介绍页的标准表述'),
+ o=>{S.profile=Object.assign(S.profile,o);save();render()});
+}
+
+/* ---------- 产品线 ---------- */
+function vLine(k){
+ const b=BRANDS.find(x=>x.k===k)||BRANDS[0];
+ let list=S.parts[k]||[];
+ if(fkw)list=list.filter(x=>((x.model||'')+(x.cat||'')+(x.spec||'')).toLowerCase().includes(fkw.toLowerCase()));
+ if(fst)list=list.filter(x=>x.status===fst);
+ let s='<div class="ph"><div><h2>'+b.n+' <span class="mut">'+b.e+'</span></h2><p>产线定位：'+b.d+'</p></div>'+
+ '<button class="btn pri" onclick="addPart(\''+k+'\')">+ 新增型号</button></div>';
+ s+='<div class="tip">参数列请以原厂 datasheet 为准，本表不做参数校验与预填；单价、L/T 栏填「需内部确认」即可，不代客户承诺。</div>';
+ s+='<div class="card"><div class="cb" style="padding-bottom:0"><div class="tb">'+
+ '<input placeholder="搜索型号 / 品类 / 规格" value="'+esc(fkw)+'" oninput="fkw=this.value;filterParts(\''+k+'\')">'+
+ '<select onchange="fst=this.value;render()"><option value="">全部状态</option>'+
+ ['量产在售','送样中','评估中','停产'].map(x=>'<option'+(fst===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'+
+ '<span class="mut">共 '+list.length+' 条</span></div></div>'+
+ '<table><thead><tr><th>型号 / 系列</th><th>品类</th><th>关键规格</th><th>封装</th><th>状态</th><th>单价</th><th>L/T</th><th>备注</th><th></th></tr></thead><tbody id="ptb">'+
+ (partsRows(list)||'<tr><td colspan="9"><div class="empty">暂无型号，点击右上「新增型号」录入</div></td></tr>')+
+ '</tbody></table><div style="height:6px"></div></div>';
+ return s;
+}
+function partsRows(list){
+ return list.map(x=>'<tr>'+
+ '<td><b>'+esc(x.model||'—')+'</b></td><td>'+esc(x.cat)+'</td>'+
+ '<td class="mut">'+(esc(x.spec)||'需查 datasheet 确认')+'</td><td>'+esc(x.pkg)+'</td>'+
+ '<td>'+esc(x.status)+'</td><td class="mut">'+(esc(x.price)||'需内部确认')+'</td><td class="mut">'+(esc(x.lt)||'需内部确认')+'</td>'+
+ '<td class="mut">'+esc(x.note)+'</td>'+
+ '<td><button class="btn sm" onclick="editPart(\''+x.brand+'\',\''+x.id+'\')">编辑</button></td></tr>').join('');
+}
+function filterParts(k){
+ let list=S.parts[k]||[];
+ if(fkw)list=list.filter(x=>((x.model||'')+(x.cat||'')+(x.spec||'')).toLowerCase().includes(fkw.toLowerCase()));
+ if(fst)list=list.filter(x=>x.status===fst);
+ document.getElementById('ptb').innerHTML=partsRows(list)||'<tr><td colspan="9"><div class="empty">无匹配结果</div></td></tr>';
+}
+function addPart(k){
+ dialog('新增型号 · '+BRANDS.find(x=>x.k===k).n,
+ '<div class="fgrid">'+fd('型号 / 系列','model','')+fd('品类','cat','','如：同步降压 DC-DC')+'</div>'+
+ fd('关键规格','spec','','Vin/Vout/Iq/耐压等，务必对照 datasheet 填写')+
+ '<div class="fgrid">'+fd('封装','pkg','')+fsel('状态','status','量产在售',['量产在售','送样中','评估中','停产'])+'</div>'+
+ '<div class="fgrid">'+fd('单价（需内部确认）','price','')+fd('L/T（需内部确认）','lt','')+'</div>'+
+ fd('备注','note','','如：替代 XX 型号、客户指定料号'),
+ o=>{o.id=uid();o.brand=k;S.parts[k]=S.parts[k]||[];S.parts[k].push(o);save();render()});
+}
+function editPart(k,id){
+ const x=(S.parts[k]||[]).find(a=>a.id===id);if(!x)return;
+ dialog('编辑型号',
+ '<div class="fgrid">'+fd('型号 / 系列','model',x.model)+fd('品类','cat',x.cat)+'</div>'+
+ fd('关键规格','spec',x.spec)+
+ '<div class="fgrid">'+fd('封装','pkg',x.pkg)+fsel('状态','status',x.status,['量产在售','送样中','评估中','停产'])+'</div>'+
+ '<div class="fgrid">'+fd('单价','price',x.price)+fd('L/T','lt',x.lt)+'</div>'+
+ fd('备注','note',x.note),
+ o=>{Object.assign(x,o);save();render()},
+ ()=>{S.parts[k]=S.parts[k].filter(a=>a.id!==id);save();render()});
+}
+
+/* ---------- 嵌入个人销售工具（同目录 index.html） ---------- */
+function vEmbed(tab,desc,title){
+ const hash=tab?'#'+tab:'';
+ return '<div class="embed">'+
+  '<div class="embed-bar"><span class="mut">'+desc+'</span>'+
+  '<button class="btn sm" onclick="reloadEmbed(\''+tab+'\')">刷新</button>'+
+  '<a class="btn sm" href="index.html'+hash+'" target="_blank" rel="noopener">新窗口打开</a></div>'+
+  '<iframe class="embed-frame" id="custFrame" src="index.html'+hash+'" title="'+title+'"></iframe></div>';
+}
+function reloadEmbed(tab){
+ const f=document.getElementById('custFrame');
+ if(f)f.src='index.html?t='+Date.now()+(tab?'#'+tab:'');
+}
+/* 客户管理：工具首页（客户套账切换在工具内） */
+function vCustomers(){
+ return vEmbed('','客户管理工具 · 同目录 index.html（数据存在该工具自己的浏览器存储中）','客户管理工具');
+}
+function custForm(c){
+ return '<div class="fgrid">'+fd('客户名称','name',c.name)+fd('行业','ind',c.ind,'消费电子/小家电/充电类')+'</div>'+
+ '<div class="fgrid">'+fd('联系人','contact',c.contact)+fd('电话','phone',c.phone)+'</div>'+
+ '<div class="fgrid">'+fsel('当前阶段','phase',c.phase,PHASES)+fd('预估月额（万元）','est',c.est)+'</div>'+
+ '<div class="fgrid">'+fd('主推产线（逗号分隔）','lines',(c.lines||[]).join(','))+fdt('下次跟进','next',c.next)+'</div>'+
+ fta('备注','note',c.note,'客户痛点、决策链、竞品在用型号等');
+}
+function addCust(){
+ dialog('新增客户',custForm({name:'',ind:'',contact:'',phone:'',phase:'初步接触',est:'',lines:[],next:'',note:''}),
+ o=>{o.id=uid();o.lines=(o.lines||'').split(/[,，]/).filter(Boolean);o.projects=[];o.logs=[];S.customers.push(o);save();render()});
+}
+function openCust(id){
+ const c=S.customers.find(x=>x.id===id);if(!c)return;
+ const evs=S.events.filter(e=>e.cid===id).sort((a,b)=>a.date.localeCompare(b.date));
+ let b='<div style="margin-bottom:14px">'+badge(c.phase)+
+ '<span class="mut" style="margin-left:10px">'+esc(c.ind)+' · '+esc((c.lines||[]).join(' / '))+' · 预估 ¥'+(+c.est||0)+'万/月</span></div>';
+ b+='<div class="fgrid"><div><div class="mut">联系人</div><div>'+(esc(c.contact)||'—')+'</div></div>'+
+ '<div><div class="mut">电话</div><div>'+(esc(c.phone)||'—')+'</div></div></div>';
+ if(c.note)b+='<div style="background:#f8fafc;border-radius:8px;padding:10px 12px;font-size:12.5px;color:#33475b;margin-bottom:14px">'+esc(c.note)+'</div>';
+ b+='<h4 style="font-size:13px;margin:0 0 8px">在推项目（'+((c.projects||[]).length)+'）</h4>';
+ if((c.projects||[]).length){
+  b+='<table style="margin-bottom:14px"><thead><tr><th>项目/机型</th><th>产线</th><th>料号</th><th>阶段</th><th>月用量</th><th></th></tr></thead><tbody>'+
+  c.projects.map(p=>'<tr><td>'+esc(p.name)+'</td><td class="mut">'+esc(p.line)+'</td><td class="mut">'+(esc(p.part)||'待定')+'</td><td>'+badge(p.phase||'初步接触')+'</td><td class="mut">'+esc(p.qty)+'</td><td><button class="btn sm" onclick="delProj(\''+c.id+'\',\''+p.id+'\')">删</button></td></tr>').join('')+'</tbody></table>';
+ }else b+='<div class="mut" style="margin-bottom:14px">暂无项目</div>';
+ b+='<h4 style="font-size:13px;margin:0 0 8px">关联日程（'+evs.length+'）</h4>';
+ b+=evs.length?evs.map(e=>'<div class="log"><span>'+e.date+' '+e.time+'</span>'+esc(e.title)+(e.done?' <span style="color:#0f9d76">已完成</span>':'')+'</div>').join(''):'<div class="mut" style="margin-bottom:10px">暂无</div>';
+ b+='<h4 style="font-size:13px;margin:14px 0 8px">跟进记录</h4>';
+ b+=(c.logs||[]).length?c.logs.slice().reverse().map(l=>'<div class="log"><span>'+l.t+'</span>'+esc(l.x)+'</div>').join(''):'<div class="mut">暂无</div>';
+ const m=document.getElementById('mask');m.className='mask on';
+ m.innerHTML='<div class="dlg wide"><div class="dlg-h"><h3>'+esc(c.name)+'</h3><i onclick="closeDlg()">✕</i></div>'+
+ '<div class="dlg-b">'+b+'</div><div class="dlg-f">'+
+ '<button class="btn" onclick="addLog(\''+c.id+'\')">+ 跟进记录</button>'+
+ '<button class="btn" onclick="addProj(\''+c.id+'\')">+ 项目</button>'+
+ '<button class="btn" onclick="chgPhase(\''+c.id+'\')">改阶段</button>'+
+ '<span class="sp"></span>'+
+ '<button class="btn dg" onclick="delCust(\''+c.id+'\')">删除</button>'+
+ '<button class="btn" onclick="editCust(\''+c.id+'\')">编辑</button>'+
+ '<button class="btn pri" onclick="addEventFor(\''+c.id+'\')">排跟进</button></div></div>';
+}
+function editCust(id){
+ const c=S.customers.find(x=>x.id===id);if(!c)return;
+ dialog('编辑客户',custForm(c),o=>{o.lines=(o.lines||'').split(/[,，]/).filter(Boolean);Object.assign(c,o);save();render()});
+}
+function delCust(id){
+ if(!confirm('确认删除该客户及其关联日程？'))return;
+ S.customers=S.customers.filter(x=>x.id!==id);
+ S.events=S.events.filter(e=>e.cid!==id);save();closeDlg();render();
+}
+function chgPhase(id){
+ const c=S.customers.find(x=>x.id===id);if(!c)return;
+ dialog('变更阶段 · '+esc(c.name),fsel('新阶段','phase',c.phase,PHASES)+
+ '<div class="mut" style="font-size:12px">保存后自动排回访：送样中 +3/+7/+15 天，其它阶段 +7 天</div>',
+ o=>{const np=o.phase;if(np!==c.phase){c.phase=np;autoEv(c,np);}save();setTimeout(()=>openCust(id),10);});
+}
+function autoEv(c,np){
+ const ds=np==='送样中'?[3,7,15]:[7];
+ ds.forEach(n=>{S.events.push({id:uid(),date:off(n),time:'10:00',title:np+'跟进 · '+c.name,type:'联动',cid:c.id,done:false})});
+}
+function addLog(id){
+ const c=S.customers.find(x=>x.id===id);if(!c)return;
+ dialog('新增跟进记录',fta('内容','x','','本次沟通结论、客户反馈、下一步动作'),o=>{
+  if(!o.x.trim())return;
+  c.logs=c.logs||[];c.logs.push({t:TODAY,x:o.x});save();setTimeout(()=>openCust(id),10);});
+}
+function addProj(id){
+ const c=S.customers.find(x=>x.id===id);if(!c)return;
+ dialog('新增项目 · '+esc(c.name),
+ '<div class="fgrid">'+fd('项目/机型','name','','如：65W 氮化镓快充')+fd('产线','line','')+'</div>'+
+ '<div class="fgrid">'+fd('料号（可空）','part','')+fsel('项目阶段','phase','初步接触',PHASES)+'</div>'+
+ fd('月用量预估 pcs','qty',''),
+ o=>{c.projects=c.projects||[];o.id=uid();c.projects.push(o);save();setTimeout(()=>openCust(id),10)});
+}
+function delProj(cid,pid){
+ const c=S.customers.find(x=>x.id===cid);if(!c)return;
+ c.projects=c.projects.filter(p=>p.id!==pid);save();openCust(cid);
+}
+function addEventFor(cid){
+ const c=S.customers.find(x=>x.id===cid);
+ evForm({date:TODAY,time:'10:00',title:'跟进 · '+c.name,type:'电话',cid:cid});
+}
+
+/* ---------- 日程安排 ---------- */
+function vCalendar(){
+ const first=new Date(calY,calM,1),start=first.getDay(),days=new Date(calY,calM+1,0).getDate();
+ const prev=new Date(calY,calM,0).getDate();
+ const ym=calY+'-'+pad(calM+1);
+ let s='<div class="ph"><div><h2>日程安排</h2><p>日程与客户阶段联动：关联客户后自动显示其当前进度</p></div>'+
+ '<button class="btn pri" onclick="evForm({date:\''+TODAY+'\',time:\'10:00\',title:\'\',type:\'电话\',cid:\'\'})">+ 新增日程</button></div>';
+ s+='<div class="tb"><button class="btn sm" onclick="calNav(-1)">‹ 上月</button>'+
+ '<button class="btn sm" onclick="calNav(0)">本月</button>'+
+ '<button class="btn sm" onclick="calNav(1)">下月 ›</button>'+
+ '<b style="font-size:14px;margin-left:8px">'+calY+' 年 '+(calM+1)+' 月</b></div>';
+ s+='<div class="card"><table class="cal"><thead><tr>'+['日','一','二','三','四','五','六'].map(d=>'<th>'+d+'</th>').join('')+'</tr></thead><tbody>';
+ let cell=[];
+ const mk=(d,isT,ds)=>{
+  const es=S.events.filter(e=>e.date===ds).sort((a,b)=>a.time.localeCompare(b.time));
+  let h='<div class="d'+(isT?' t':'')+'">'+d+'<span class="add" onclick="evForm({date:\''+ds+'\',time:\'10:00\',title:\'\',type:\'电话\',cid:\'\'})">+</span></div>';
+  es.slice(0,3).forEach(e=>{h+='<span class="ev" style="background:'+(TC[e.type]||'#8fa3b8')+';'+(e.done?'opacity:.45':'')+'" onclick="evView(\''+e.id+'\')">'+e.time+' '+esc(e.title)+'</span>'});
+  if(es.length>3)h+='<div class="mut" style="font-size:10px">还有 '+(es.length-3)+' 条</div>';
+  return h;};
+ for(let i=0;i<start;i++){const d=prev-start+i+1;cell.push('<td style="background:#fbfcfd">'+mk(d,false,ymd(new Date(calY,calM-1,d)))+'</td>')}
+ for(let d=1;d<=days;d++){const ds=ym+'-'+pad(d);cell.push('<td>'+mk(d,ds===TODAY,ds)+'</td>')}
+ while(cell.length%7)cell.push('<td style="background:#fbfcfd"></td>');
+ for(let i=0;i<cell.length;i+=7)s+='<tr>'+cell.slice(i,i+7).join('')+'</tr>';
+ s+='</tbody></table></div>';
+ const up=S.events.filter(e=>!e.done&&e.date>=TODAY).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,10);
+ s+='<div class="card"><h3>待办跟进<span>未来 '+up.length+' 条</span></h3>';
+ s+=up.length?'<table><thead><tr><th>日期</th><th>时间</th><th>事项</th><th>类型</th><th>关联客户</th><th></th></tr></thead><tbody>'+
+ up.map(e=>{const c=e.cid?S.customers.find(x=>x.id===e.cid):null;
+  return '<tr><td'+(e.date<TODAY?' style="color:#c33"':'')+'>'+e.date+'</td><td>'+e.time+'</td><td>'+esc(e.title)+'</td>'+
+  '<td><span class="bd" style="background:'+(TC[e.type]||'#8fa3b8')+'">'+esc(e.type)+'</span></td>'+
+  '<td>'+(c?esc(c.name)+' '+badge(c.phase):'<span class="mut">—</span>')+'</td>'+
+  '<td><button class="btn sm" onclick="doneEv(\''+e.id+'\')">完成</button></td></tr>'}).join('')+'</tbody></table>'
+ :'<div class="empty">暂无待办</div>';
+ return s+'</div>';
+}
+function calNav(n){if(n===0){calY=new Date().getFullYear();calM=new Date().getMonth()}else{calM+=n;if(calM>11){calM=0;calY++}if(calM<0){calM=11;calY--}}render()}
+function evForm(e){
+ const cus=S.customers.map(c=>'<option value="'+c.id+'"'+(e.cid===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+ dialog(e.id?'编辑日程':'新增日程',
+ '<div class="fgrid">'+fdt('日期','date',e.date)+'<label class="fd"><span>时间</span><input type="time" name="time" value="'+esc(e.time)+'"></label></div>'+
+ fd('事项','title',e.title)+
+ '<div class="fgrid">'+fsel('类型','type',e.type,['拜访','电话','评审','联动','内部'])+
+ '<label class="fd"><span>关联客户</span><select name="cid"><option value="">不关联</option>'+cus+'</select></label></div>'+
+ fta('备注','note',e.note,''),
+ o=>{
+  if(!o.title.trim())return;
+  if(e.id){Object.assign(S.events.find(x=>x.id===e.id),o)}
+  else{o.id=uid();o.done=false;S.events.push(o)}
+  if(o.cid){const c=S.customers.find(x=>x.id===o.cid);if(c&&(!c.next||o.date<c.next))c.next=o.date}
+  save();render();
+ },
+ e.id?()=>{S.events=S.events.filter(x=>x.id!==e.id);save();render()}:null);
+}
+function evView(id){
+ const e=S.events.find(x=>x.id===id);if(!e)return;
+ const c=e.cid?S.customers.find(x=>x.id===e.cid):null;
+ const m=document.getElementById('mask');m.className='mask on';
+ m.innerHTML='<div class="dlg"><div class="dlg-h"><h3>'+esc(e.title)+'</h3><i onclick="closeDlg()">✕</i></div>'+
+ '<div class="dlg-b"><dl class="kv"><dt>时间</dt><dd>'+e.date+' '+e.time+'</dd>'+
+ '<dt>类型</dt><dd>'+esc(e.type)+'</dd>'+
+ '<dt>关联客户</dt><dd>'+(c?esc(c.name)+' '+badge(c.phase):'—')+'</dd>'+
+ '<dt>状态</dt><dd>'+(e.done?'已完成':'待办')+'</dd>'+
+ (e.note?'<dt>备注</dt><dd>'+esc(e.note)+'</dd>':'')+'</dl></div>'+
+ '<div class="dlg-f"><button class="btn dg" onclick="delEv(\''+id+'\')">删除</button><span class="sp"></span>'+
+ '<button class="btn" onclick="doneEv(\''+id+'\')">'+(e.done?'标记未完成':'标记完成')+'</button>'+
+ '<button class="btn pri" onclick="ediEv(\''+id+'\')">编辑</button></div></div>';
+}
+function delEv(id){S.events=S.events.filter(x=>x.id!==id);save();closeDlg();render()}
+function ediEv(id){const e=S.events.find(x=>x.id===id);closeDlg();evForm(e)}
+function doneEv(id){const e=S.events.find(x=>x.id===id);if(!e)return;e.done=!e.done;save();closeDlg();render()}
+
+/* ---------- 项目管理：嵌入同一工具的「项目信息」标签 ---------- */
+function vProjects(){
+ return vEmbed('project','项目管理 · 已定位到 index.html 的「项目信息」标签（数据与客户管理工具同源）','项目管理');
+}
+
+/* ---------- 数据统计 ---------- */
+function vStats(){
+ const cs=S.customers,ym=TODAY.slice(0,7);
+ const mev=S.events.filter(e=>e.date.slice(0,7)===ym);
+ const dn=mev.filter(e=>e.done).length;
+ const rate=mev.length?Math.round(dn/mev.length*100):0;
+ const total=cs.reduce((a,b)=>a+(+b.est||0),0);
+ const maxp=Math.max(1,...PHASES.map(p=>cs.filter(c=>c.phase===p).length));
+ let s='<div class="ph"><div><h2>数据统计</h2><p>口径：客户阶段、预估月额、日程完成情况（手工维护，非出货流水）</p></div></div>';
+ s+='<div class="stats">'+
+ '<div class="st"><b>'+cs.length+'</b><span>客户总数</span></div>'+
+ '<div class="st"><b>¥'+total.toFixed(1)+'万</b><span>预估月需求</span></div>'+
+ '<div class="st"><b>'+mev.length+'</b><span>本月日程</span></div>'+
+ '<div class="st"><b>'+rate+'%</b><span>日程完成率</span></div></div>';
+ s+='<div class="card"><h3>客户漏斗<span>按阶段分布</span></h3><div class="cb">';
+ PHASES.forEach(p=>{
+  const arr=cs.filter(c=>c.phase===p);
+  const amt=arr.reduce((a,b)=>a+(+b.est||0),0);
+  s+='<div class="rowbar"><span class="nm">'+p+'</span><div class="bar"><i style="width:'+(arr.length/maxp*100)+'%;background:'+PC[p]+'"></i></div>'+
+  '<span class="vl">'+arr.length+' 家</span><span class="vl" style="width:70px;flex:0 0 70px">¥'+amt.toFixed(1)+'万</span></div>';
+ });
+ s+='</div></div>';
+ const lines={};BRANDS.forEach(b=>lines[b.n]=0);
+ cs.forEach(c=>(c.lines||[]).forEach(l=>{lines[l]=(lines[l]||0)+1}));
+ const ml=Math.max(1,...Object.values(lines));
+ s+='<div class="card"><h3>产线客户分布<span>按客户主推产线</span></h3><div class="cb">';
+ Object.keys(lines).forEach(k=>{
+  s+='<div class="rowbar"><span class="nm">'+k+'</span><div class="bar"><i style="width:'+(lines[k]/ml*100)+'%;background:#1f6fb2"></i></div><span class="vl">'+lines[k]+' 家</span></div>';
+ });
+ s+='</div></div>';
+ const top=cs.slice().sort((a,b)=>(+b.est||0)-(+a.est||0)).slice(0,8);
+ const mt=Math.max(1,...top.map(c=>+c.est||0));
+ s+='<div class="card"><h3>Top 客户<span>按预估月额</span></h3><div class="cb">';
+ s+=top.length?top.map(c=>'<div class="rowbar"><span class="nm" style="cursor:pointer;color:#1f6fb2" onclick="openCust(\''+c.id+'\')">'+esc(c.name)+'</span>'+
+ '<div class="bar"><i style="width:'+((+c.est||0)/mt*100)+'%;background:#0f9d76"></i></div><span class="vl">¥'+(+c.est||0)+'万</span>'+badge(c.phase)+'</div>').join(''):'<div class="empty">暂无数据</div>';
+ s+='</div></div>';
+ const risk=cs.filter(c=>c.next&&c.next<TODAY);
+ s+='<div class="card"><h3>跟进预警<span>'+risk.length+' 家已逾期</span></h3>';
+ s+=risk.length?'<table><thead><tr><th>客户</th><th>阶段</th><th>计划跟进</th><th>逾期</th><th></th></tr></thead><tbody>'+
+ risk.map(c=>{const d=Math.round((new Date(TODAY)-new Date(c.next))/86400000);
+  return '<tr><td>'+esc(c.name)+'</td><td>'+badge(c.phase)+'</td><td style="color:#c33">'+c.next+'</td><td style="color:#c33">'+d+' 天</td>'+
+  '<td><button class="btn sm" onclick="addEventFor(\''+c.id+'\')">立刻排程</button></td></tr>'}).join('')+'</tbody></table>'
+ :'<div class="empty">没有逾期跟进，状态良好</div>';
+ return s+'</div>';
+}
+
+function resetAll(){
+ if(!confirm('将清空全部客户、日程、产品线数据并恢复示例，确认？'))return;
+ S=seed();save();render();
+}
+function exportData(){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
+ a.download='佰祥工作台备份_'+TODAY+'.json';a.click();
+}
+document.getElementById('foot').innerHTML=TODAY+'<a onclick="exportData()">导出</a><a onclick="resetAll()">重置</a>';
+/* 首屏指示器直接就位，不做入场滑动 */
+(function(){
+ const ind=document.getElementById('ind');
+ if(ind)ind.style.transition='none';
+ applySide();
+ go('company');
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ind)ind.style.transition=''}));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+{
+  "name": "baixiang-sales-workbench",
+  "version": "1.0.0",
+  "description": "佰祥电子 · 销售工作台",
+  "main": "main.js",
+  "author": "Tony",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "copy": "node scripts/copy.js",
+    "icon": "electron scripts/make-icon.js",
+    "start": "npm run copy && electron .",
+    "dist": "npm run copy && electron-builder --win --x64",
+    "dist:portable": "npm run copy && electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.baixiang.salesworkbench",
+    "productName": "佰祥销售工作台",
+    "copyright": "Copyright © 2026 佰祥电子",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "app/**/*",
+      "build/icon.ico"
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "佰祥销售工作台-安装版-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "佰祥销售工作台",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "佰祥销售工作台-便携版-${version}.${ext}"
+    }
+  }
+}

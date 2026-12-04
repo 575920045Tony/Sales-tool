@@ -28,10 +28,29 @@
 - JSON 全量备份 / 恢复
 - 可自定义保存位置（默认开启）
 
+## Windows 桌面版（EXE）
+
+`desktop/` 为 Electron 工程，把「佰祥销售工作台 + 客户管理工具」封装成 Windows 应用。
+
+| 产物 | 说明 |
+|---|---|
+| `desktop/dist/佰祥销售工作台-安装版-1.0.0.exe` | NSIS 安装程序，约 84MB，生成桌面/开始菜单快捷方式 |
+| `desktop/dist/佰祥销售工作台-便携版-1.0.0.exe` | 免安装单文件，约 77MB |
+| `desktop/dist/安装说明.md` | 给最终用户的使用说明 |
+
+技术要点：
+- 自定义协议 `app://workbench/` 提供稳定 origin，IndexedDB / localStorage 可长期保存
+- 数据目录 `%APPDATA%\baixiang-sales-workbench`，卸载不删除
+- 单实例锁，避免多窗口并发写同一份数据
+- 重新构建：`cd desktop && npm run dist`（改完 HTML 会自动 `copy` 到 `app/`）
+
 ## 版本记录
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.1.23 | 2026-12-04 | Move book storage from localStorage to IndexedDB (5MB cap removed): auto-migrate existing books, in-memory cache + debounced persistence, quota-aware restore |
+| v1.1.22 | 2026-12-04 | Fix package restore failing on storage quota: capacity pre-check, transactional write with full rollback, keep original book ids |
+| v1.1.21 | 2026-12-04 | Add hash routing (`#project`/`#quote`…) so the sales workbench iframe can deep-link to a tab |
 | v1.1.0 | 2026-12-03 | Add per-customer books with switching isolated data and package backup |
 | v1.0.33 | 2026-11-30 | Fix modal closing when dragging text selection onto mask |
 | v1.0.32 | 2026-11-30 | Fix top tab order and disable tab drag reorder |

@@ -1,0 +1,15 @@
+# 依赖与构建产物
+desktop/node_modules/
+desktop/dist/
+desktop/app/
+
+# 备份与临时文件
+*.bak_*
+.tmp_*
+_tmp_*
+*.log
+
+# 系统文件
+Thumbs.db
+.DS_Store
+desktop.ini
