@@ -48,6 +48,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.1.25 | 2026-12-05 | 人员档案侧栏收窄、列表去除现住址/籍贯列；待办截止日期同步到日程；日历双击新增日程 |
 | v1.1.24 | 2026-12-05 | 备份脚本升级为多文件版（Git Data API 增量提交） |
 | v1.1.23 | 2026-12-04 | Move book storage from localStorage to IndexedDB (5MB cap removed): auto-migrate existing books, in-memory cache + debounced persistence, quota-aware restore |
 | v1.1.22 | 2026-12-04 | Fix package restore failing on storage quota: capacity pre-check, transactional write with full rollback, keep original book ids |

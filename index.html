@@ -177,10 +177,10 @@ td .link-name{color:var(--primary);font-weight:600;background:none;border:0;padd
 td .link-name.female{color:var(--female)}
 td .link-name:hover{text-decoration:underline}
 td .link-name.female:hover{color:var(--female-dark)}
-.people-layout{display:flex;gap:8px;align-items:stretch}
+.people-layout{display:flex;gap:6px;align-items:stretch}
 .people-layout .table-wrap{flex:1;min-width:0}
-.alpha-index{position:sticky;top:12px;display:flex;flex-direction:column;justify-content:space-between;gap:1px;background:#fff;border:1px solid var(--border);border-radius:9px;padding:5px 4px;box-shadow:0 1px 3px rgba(15,23,42,.05);height:calc(100vh - 150px);flex:0 0 30px}
-.alpha-index button{flex:1;display:flex;align-items:center;justify-content:center;border:0;background:transparent;border-radius:5px;color:#475569;font-size:11px;font-weight:600;line-height:1;padding:0;cursor:pointer}
+.alpha-index{position:sticky;top:12px;display:flex;flex-direction:column;justify-content:space-between;gap:1px;background:#fff;border:1px solid var(--border);border-radius:9px;padding:4px 2px;box-shadow:0 1px 3px rgba(15,23,42,.05);height:calc(100vh - 150px);flex:0 0 22px}
+.alpha-index button{flex:1;display:flex;align-items:center;justify-content:center;border:0;background:transparent;border-radius:5px;color:#475569;font-size:10px;font-weight:600;line-height:1;padding:0;cursor:pointer}
 .alpha-index button:hover:not(:disabled){background:var(--primary-soft);color:var(--primary)}
 .alpha-index button.active{background:var(--primary);color:#fff}
 .alpha-index button:disabled{color:#cbd5e1;cursor:default}
@@ -1029,6 +1029,27 @@ function save(){
   saveBooksMeta();
   schedulePersist(id);
   updateBackupHint();
+  pushTodoSync();
+}
+/* ===== 待办截止日期 → 工作台「日程安排」同步桥 =====
+   客户管理工具常被工作台以 iframe 嵌入（同源），两者共用 localStorage；
+   postMessage 负责即时通知，localStorage 负责父页面后启动 / 新窗口打开时的补账。
+   工作台按当前套账的待办生成/更新/移除带 todoRef 标记的日程，待办为单一数据源。 */
+const TODO_SYNC_KEY="bx_todo_sync_v1";
+let _todoSyncSig="";
+function pushTodoSync(){
+  try{
+    if(typeof state==="undefined"||!state||!Array.isArray(state.todos)) return;
+    const list=state.todos.map(t=>({
+      id:String(t.id||""),title:String(t.title||""),dueDate:String(t.dueDate||""),
+      done:!!t.done,status:String(t.status||""),note:String(t.note||""),priority:String(t.priority||"")
+    }));
+    const sig=JSON.stringify(list);
+    if(sig===_todoSyncSig) return;      /* 内容未变则不写不发，避免频繁触发 */
+    _todoSyncSig=sig;
+    try{ localStorage.setItem(TODO_SYNC_KEY,JSON.stringify({todos:list,ts:Date.now()})); }catch(e){}
+    try{ if(window.parent&&window.parent!==window) window.parent.postMessage({__bx:"todo-sync",todos:list},"*"); }catch(e){}
+  }catch(e){}
 }
 function newId(p){ state.meta.idCounter=(state.meta.idCounter||0)+1; return p+"_"+state.meta.idCounter; }
 /* 切换套账：先保存当前账，再载入目标账 */
@@ -1137,6 +1158,7 @@ function clearFocusHighlights(){
   document.querySelectorAll(".project-card.flash,.product.flash,tr.flash[data-biz-row],.alpha-flash").forEach(el=>el.classList.remove("flash","alpha-flash"));
 }
 function render(){
+  pushTodoSync();   /* 切套账 / 恢复数据后 state 被替换，也需刷新同步快照 */
   updateBackupHint();
   if(currentTab==="org") renderOrg();
   else if(currentTab==="project") renderProjects();
@@ -2705,9 +2727,7 @@ const BIZ_COLS={
     {k:"phone",label:"电话",v:x=>x.phone||""},
     {k:"email",label:"邮箱",v:x=>x.email||""},
     {k:"projects",label:"关联产品",v:x=>personProductInfo(x.id).map(p=>p.name).join("、")},
-    {k:"biz",label:"关联业务",v:x=>{ const b=personBizInfo(x.id); return "报价"+(b.quotes.length?" "+b.quotes.length:"")+" / 送样"+(b.samples.length?" "+b.samples.length:"")+" / 跟进"+(b.followups.length?" "+b.followups.length:"")+" / 待办"+(b.todos.length?" "+b.todos.length:""); }},
-    {k:"address",label:"现住址",v:x=>x.address||""},
-    {k:"hometown",label:"籍贯",v:x=>x.hometown||""}
+    {k:"biz",label:"关联业务",v:x=>{ const b=personBizInfo(x.id); return "报价"+(b.quotes.length?" "+b.quotes.length:"")+" / 送样"+(b.samples.length?" "+b.samples.length:"")+" / 跟进"+(b.followups.length?" "+b.followups.length:"")+" / 待办"+(b.todos.length?" "+b.todos.length:""); }}
   ],
   todo:[
     {k:"done",label:"完成",v:x=>x.done?"已完成":"未完成"},

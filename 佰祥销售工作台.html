@@ -10,14 +10,14 @@ html,body{height:100%}
 body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#0f1c2b;background:#f4f6f9;overflow:hidden}
 .app{display:flex;height:100vh}
 /* ===== 侧边栏 ===== */
-.side{position:relative;width:var(--side-w,240px);flex:0 0 var(--side-w,240px);background:#0f2233;display:flex;flex-direction:column;color:#9fb3c8;transition:width .26s cubic-bezier(.4,0,.2,1),flex-basis .26s;z-index:30}
+.side{position:relative;width:var(--side-w,190px);flex:0 0 var(--side-w,190px);background:#0f2233;display:flex;flex-direction:column;color:#9fb3c8;transition:width .26s cubic-bezier(.4,0,.2,1),flex-basis .26s;z-index:30}
 body.rsz .side{transition:none}
 body.rsz{user-select:none;cursor:col-resize}
 .brand{display:flex;align-items:center;gap:10px;padding:18px 12px 14px;min-height:64px;flex:0 0 auto}
 .logo{width:30px;height:30px;flex:0 0 30px;border-radius:8px;background:linear-gradient(135deg,#2f8ed6,#1a5b93);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
 .brand-txt{min-width:0;overflow:hidden;white-space:nowrap;transition:opacity .16s,transform .24s}
 .brand-txt b{display:block;color:#fff;font-size:15px;letter-spacing:.6px;line-height:1.25}
-.brand-txt i{font-style:normal;font-size:9px;letter-spacing:1.7px;color:#5d7891}
+.brand-txt i{font-style:normal;font-size:8px;letter-spacing:1px;color:#5d7891;white-space:nowrap}
 .fold-btn{margin-left:auto;flex:0 0 24px;width:24px;height:24px;border:0;background:transparent;color:#7d94a9;border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:.55;transition:opacity .16s,background .16s,color .16s}
 .fold-btn:hover{opacity:1;background:rgba(255,255,255,.1);color:#fff}
 .fold-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -289,10 +289,57 @@ const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 let cur='company',calY=new Date().getFullYear(),calM=new Date().getMonth();
 let fkw='',fst='',ckw='',cst='';
 
+/* ===== 客户管理工具「其它待办」→ 日程安排 单向同步 =====
+   待办为单一数据源：带截止日期的待办自动生成日程；改期 / 完成 / 删除自动跟随。
+   由同步生成的日程带 todoRef 标记，与手动新建的日程互不干扰。 */
+const TODO_SYNC_KEY='bx_todo_sync_v1';
+function applyTodoSync(list){
+  if(!Array.isArray(list)||!S||typeof S!=='object')return false;
+  if(!Array.isArray(S.events))S.events=[];
+  const want=new Map();
+  list.forEach(t=>{
+    if(!t||!t.id||!t.dueDate)return;
+    const ref='todo_'+t.id;
+    want.set(ref,{id:ref,todoRef:ref,date:t.dueDate,time:'09:00',
+      title:'待办 · '+(String(t.title||'').trim()||'未命名待办'),type:'内部',cid:'',done:!!t.done,
+      note:'由客户管理工具「其它待办」按截止日期自动同步，如需修改请到待办中操作'});
+  });
+  const snap=()=>JSON.stringify(S.events.filter(e=>e&&e.todoRef).map(e=>[e.todoRef,e.date,e.title,e.done]));
+  const before=snap();
+  /* 移除已不在清单中的同步日程：待办被删除、清空截止日期、或切换了套账 */
+  S.events=S.events.filter(e=>!(e&&e.todoRef&&!want.has(e.todoRef)));
+  want.forEach(ev=>{
+    const i=S.events.findIndex(e=>e&&e.todoRef===ev.todoRef);
+    if(i<0)S.events.push(ev);
+    else{S.events[i]=Object.assign({},ev);}
+  });
+  if(snap()===before)return false;   /* 幂等：无变化不落盘、不重绘 */
+  save();
+  /* 客户管理 / 项目管理是 iframe 页，绝不重建，否则会打断正在录入的操作 */
+  if(cur==='calendar'||cur==='stats'||cur==='company')render();
+  return true;
+}
+function syncTodoFromStorage(){
+  try{const o=JSON.parse(localStorage.getItem(TODO_SYNC_KEY)||'null');if(o&&Array.isArray(o.todos))applyTodoSync(o.todos)}catch(e){}
+}
+window.addEventListener('message',e=>{
+  const d=e.data;
+  if(d&&d.__bx==='todo-sync'&&Array.isArray(d.todos))applyTodoSync(d.todos);
+});
+window.addEventListener('storage',e=>{
+  if(e.key===TODO_SYNC_KEY&&e.newValue){
+    try{const o=JSON.parse(e.newValue);if(o&&Array.isArray(o.todos))applyTodoSync(o.todos)}catch(err){}
+  }
+});
+
 /* ===== 侧边栏：折叠 / 拖宽 / 手风琴 / 滑动指示器 ===== */
 const SIDE_KEY='bx_side_v1';
-let sideCfg={w:240,collapsed:false};
-try{Object.assign(sideCfg,JSON.parse(localStorage.getItem(SIDE_KEY)||'{}'))}catch(e){}
+const SIDE_W=190,SIDE_MIN=150,SIDE_MAX=420;
+let sideCfg={w:SIDE_W,collapsed:false,v:2};
+try{
+  const old=JSON.parse(localStorage.getItem(SIDE_KEY)||'{}');
+  if(old&&old.v===2){ sideCfg={w:Math.max(SIDE_MIN,Math.min(SIDE_MAX,Number(old.w)||SIDE_W)),collapsed:!!old.collapsed,v:2}; }
+}catch(e){}
 
 function applySide(){
  document.documentElement.style.setProperty('--side-w',sideCfg.w+'px');
@@ -380,14 +427,14 @@ function go(v){
  });
  rz.addEventListener('dblclick',()=>{
   if(sideCfg.collapsed)return;
-  sideCfg.w=240;
-  document.documentElement.style.setProperty('--side-w','240px');
+  sideCfg.w=SIDE_W;
+  document.documentElement.style.setProperty('--side-w',SIDE_W+'px');
   localStorage.setItem(SIDE_KEY,JSON.stringify(sideCfg));
   moveIndicator();
  });
  document.addEventListener('mousemove',e=>{
   if(!drag)return;
-  sideCfg.w=Math.max(180,Math.min(420,sw+(e.clientX-sx)));
+  sideCfg.w=Math.max(SIDE_MIN,Math.min(SIDE_MAX,sw+(e.clientX-sx)));
   document.documentElement.style.setProperty('--side-w',sideCfg.w+'px');
   moveIndicator();
  });
@@ -624,7 +671,7 @@ function vCalendar(){
  const first=new Date(calY,calM,1),start=first.getDay(),days=new Date(calY,calM+1,0).getDate();
  const prev=new Date(calY,calM,0).getDate();
  const ym=calY+'-'+pad(calM+1);
- let s='<div class="ph"><div><h2>日程安排</h2><p>日程与客户阶段联动：关联客户后自动显示其当前进度</p></div>'+
+ let s='<div class="ph"><div><h2>日程安排</h2><p>双击任意日期可快速新增日程；带「待办 · 」前缀的日程由客户管理工具自动同步，请在待办中修改</p></div>'+
  '<button class="btn pri" onclick="evForm({date:\''+TODAY+'\',time:\'10:00\',title:\'\',type:\'电话\',cid:\'\'})">+ 新增日程</button></div>';
  s+='<div class="tb"><button class="btn sm" onclick="calNav(-1)">‹ 上月</button>'+
  '<button class="btn sm" onclick="calNav(0)">本月</button>'+
@@ -638,8 +685,9 @@ function vCalendar(){
   es.slice(0,3).forEach(e=>{h+='<span class="ev" style="background:'+(TC[e.type]||'#8fa3b8')+';'+(e.done?'opacity:.45':'')+'" onclick="evView(\''+e.id+'\')">'+e.time+' '+esc(e.title)+'</span>'});
   if(es.length>3)h+='<div class="mut" style="font-size:10px">还有 '+(es.length-3)+' 条</div>';
   return h;};
- for(let i=0;i<start;i++){const d=prev-start+i+1;cell.push('<td style="background:#fbfcfd">'+mk(d,false,ymd(new Date(calY,calM-1,d)))+'</td>')}
- for(let d=1;d<=days;d++){const ds=ym+'-'+pad(d);cell.push('<td>'+mk(d,ds===TODAY,ds)+'</td>')}
+ const dbl=ds=>' ondblclick="dblNew(event,\''+ds+'\')" title="双击新增日程"';
+ for(let i=0;i<start;i++){const d=prev-start+i+1,ds=ymd(new Date(calY,calM-1,d));cell.push('<td style="background:#fbfcfd"'+dbl(ds)+'>'+mk(d,false,ds)+'</td>')}
+ for(let d=1;d<=days;d++){const ds=ym+'-'+pad(d);cell.push('<td'+dbl(ds)+'>'+mk(d,ds===TODAY,ds)+'</td>')}
  while(cell.length%7)cell.push('<td style="background:#fbfcfd"></td>');
  for(let i=0;i<cell.length;i+=7)s+='<tr>'+cell.slice(i,i+7).join('')+'</tr>';
  s+='</tbody></table></div>';
@@ -655,7 +703,13 @@ function vCalendar(){
  return s+'</div>';
 }
 function calNav(n){if(n===0){calY=new Date().getFullYear();calM=new Date().getMonth()}else{calM+=n;if(calM>11){calM=0;calY++}if(calM<0){calM=11;calY--}}render()}
+/* 双击任意日期格新增日程；点在已有日程 / 加号上时不拦截，交给它们自己的单击 */
+function dblNew(e,ds){
+  if(e.target.closest('.ev')||e.target.closest('.add'))return;
+  evForm({date:ds,time:'10:00',title:'',type:'电话',cid:''});
+}
 function evForm(e){
+  if(e.todoRef){ alert('该日程由客户管理工具「其它待办」自动同步，请到待办中修改或删除'); return; }
  const cus=S.customers.map(c=>'<option value="'+c.id+'"'+(e.cid===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('');
  dialog(e.id?'编辑日程':'新增日程',
  '<div class="fgrid">'+fdt('日期','date',e.date)+'<label class="fd"><span>时间</span><input type="time" name="time" value="'+esc(e.time)+'"></label></div>'+
@@ -681,14 +735,19 @@ function evView(id){
  '<dt>类型</dt><dd>'+esc(e.type)+'</dd>'+
  '<dt>关联客户</dt><dd>'+(c?esc(c.name)+' '+badge(c.phase):'—')+'</dd>'+
  '<dt>状态</dt><dd>'+(e.done?'已完成':'待办')+'</dd>'+
+ (e.todoRef?'<dt>来源</dt><dd>客户管理工具「其它待办」自动同步（只读）</dd>':'')+
  (e.note?'<dt>备注</dt><dd>'+esc(e.note)+'</dd>':'')+'</dl></div>'+
- '<div class="dlg-f"><button class="btn dg" onclick="delEv(\''+id+'\')">删除</button><span class="sp"></span>'+
- '<button class="btn" onclick="doneEv(\''+id+'\')">'+(e.done?'标记未完成':'标记完成')+'</button>'+
- '<button class="btn pri" onclick="ediEv(\''+id+'\')">编辑</button></div></div>';
+ '<div class="dlg-f">'+
+ (e.todoRef
+   ?'<span class="mut" style="font-size:12px;line-height:1.5">此日程由待办同步，请到「客户管理 → 其它待办」中修改截止日期、事项或完成状态</span><span class="sp"></span>'
+   :'<button class="btn dg" onclick="delEv(\''+id+'\')">删除</button><span class="sp"></span>'+
+    '<button class="btn" onclick="doneEv(\''+id+'\')">'+(e.done?'标记未完成':'标记完成')+'</button>'+
+    '<button class="btn pri" onclick="ediEv(\''+id+'\')">编辑</button>')+
+ '</div></div>';
 }
-function delEv(id){S.events=S.events.filter(x=>x.id!==id);save();closeDlg();render()}
+function delEv(id){const e=S.events.find(x=>x.id===id);if(e&&e.todoRef){alert('同步日程不可在此删除，请到客户管理工具「其它待办」中删除对应待办');return}S.events=S.events.filter(x=>x.id!==id);save();closeDlg();render()}
 function ediEv(id){const e=S.events.find(x=>x.id===id);closeDlg();evForm(e)}
-function doneEv(id){const e=S.events.find(x=>x.id===id);if(!e)return;e.done=!e.done;save();closeDlg();render()}
+function doneEv(id){const e=S.events.find(x=>x.id===id);if(!e)return;if(e.todoRef){alert('完成状态由待办决定，请到客户管理工具「其它待办」中标记完成');return}e.done=!e.done;save();closeDlg();render()}
 
 /* ---------- 项目管理：嵌入同一工具的「项目信息」标签 ---------- */
 function vProjects(){
@@ -756,6 +815,7 @@ document.getElementById('foot').innerHTML=TODAY+'<a onclick="exportData()">导�
  const ind=document.getElementById('ind');
  if(ind)ind.style.transition='none';
  applySide();
+ syncTodoFromStorage();   /* 补偿：上次会话留下的待办快照，先合入再渲染首屏 */
  go('company');
  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ind)ind.style.transition=''}));
 })();

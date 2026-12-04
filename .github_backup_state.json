@@ -1,5 +1,7 @@
 {
-    "lastVersion": "1.1.23",
-    "lastSha": "963d634a8436475d7f32dc695b1f187b2a8f7d71dd372334929c1dc5a1818f2c",
-    "lastPushAt": "2026-12-05 00:25:43"
+    "schema":  3,
+    "lastVersion":  "1.1.24",
+    "lastSha":  "6dde55770c933f5dce709f63f874da4549e3a59a",
+    "lastPushAt":  "2026-12-05 00:33:44",
+    "lastAggSha":  "d042d3fa7de116927dbc4102fb85fb46d97eaf3c822668c4666117903c16253f"
 }

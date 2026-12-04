@@ -32,14 +32,11 @@
     ],
     "asar": true,
     "compression": "maximum",
+    "electronDist": "node_modules/electron/dist",
     "win": {
       "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
       ],
       "icon": "build/icon.ico",
       "artifactName": "佰祥销售工作台-安装版-${version}.${ext}"
