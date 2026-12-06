@@ -6,7 +6,8 @@
 
 | 路径 | 说明 |
 |---|---|
-| `index.html` | 最新版主文件，与桌面快捷方式打开的 `组织人事管理工具.html` 内容一致 |
+| `佰祥销售工作台.html` | 桌面版主界面：产品线、客户管理、日程安排、数据统计；内嵌 `index.html` 作为客户管理工具 |
+| `index.html` | 客户管理工具独立页（项目管理 / 报价 / 送样 / 套账），桌面版通过 iframe 内嵌使用 |
 | `versions/v1.0.0.html` | v1.0.0 版本快照（首次 GitHub 备份版本） |
 | `versions/` | 后续每次更新新增一个版本快照文件，按版本号分别保存 |
 
@@ -48,6 +49,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.1.26 | 2026-12-06 | 客户管理与产品线规格书改版：客户独立模块/简介文档卡片/客户等级/详情入口与按钮精简，附件链接自愈，日程按钮，规格书关联明细跳转 |
 | v1.1.25 | 2026-12-05 | 人员档案侧栏收窄、列表去除现住址/籍贯列；待办截止日期同步到日程；日历双击新增日程 |
 | v1.1.24 | 2026-12-05 | 备份脚本升级为多文件版（Git Data API 增量提交） |
 | v1.1.23 | 2026-12-04 | Move book storage from localStorage to IndexedDB (5MB cap removed): auto-migrate existing books, in-memory cache + debounced persistence, quota-aware restore |

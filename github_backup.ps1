@@ -65,7 +65,7 @@ $ApiBase = 'https://api.github.com'
 # 任意层级命中的目录名一律跳过（构建产物、依赖、缓存）
 $ExcludeDirs  = @('node_modules', 'dist', 'app', '.git', '.workbuddy', '.tmp', '__pycache__')
 # 文件名通配符排除（本地备份、临时脚本、系统文件）
-$ExcludeFiles = @('*.bak_*', '_tmp_*', '.tmp_*', '*.log', 'Thumbs.db', '.DS_Store', 'desktop.ini', '*.lnk')
+$ExcludeFiles = @('*.bak_*', '*.bak-*', '_tmp_*', '.tmp_*', '*.log', 'Thumbs.db', '.DS_Store', 'desktop.ini', '*.lnk')
 # 单文件上限，超过则跳过并提示
 $MaxFileMB    = 45
 
@@ -144,7 +144,10 @@ function Get-BackupFiles {
         $skip = $false
         if ($segs.Count -gt 1) {
             for ($i = 0; $i -lt ($segs.Count - 1); $i++) {
-                if ($ExcludeDirs -contains $segs[$i]) { $skip = $true; break }
+                $seg = $segs[$i]
+                # 打包临时目录 dist_* 也一并排除，避免把 1GB+ 的 EXE 构建产物推到 GitHub
+                if ($seg -like 'dist*') { $skip = $true; break }
+                if ($ExcludeDirs -contains $seg) { $skip = $true; break }
             }
         }
         if (-not $skip) {

@@ -1,0 +1,112 @@
+[
+  [
+    "initial",
+    {
+      "sideW": 190,
+      "mainW": 1237,
+      "hidden": false,
+      "appHidden": false,
+      "edgeW": 0,
+      "edgeOpacity": "0",
+      "scrollW": 1427,
+      "innerW": 1427,
+      "navVisible": true,
+      "cssW": "190px",
+      "sideCssW": "190px",
+      "sideFlex": "190px",
+      "sideOpacity": "1",
+      "edgeCssW": "0px",
+      "sideCls": "side",
+      "appCls": "app",
+      "errCount": 0
+    }
+  ],
+  [
+    "afterHide",
+    {
+      "sideW": 0,
+      "mainW": 1427,
+      "hidden": true,
+      "appHidden": true,
+      "edgeW": 24,
+      "edgeOpacity": "1",
+      "scrollW": 1427,
+      "innerW": 1427,
+      "navVisible": true,
+      "cssW": "190px",
+      "sideCssW": "0px",
+      "sideFlex": "0px",
+      "sideOpacity": "0",
+      "edgeCssW": "24px",
+      "sideCls": "side hidden",
+      "appCls": "app side-hidden",
+      "errCount": 0
+    }
+  ],
+  [
+    "afterShow",
+    {
+      "sideW": 190,
+      "mainW": 1237,
+      "hidden": false,
+      "appHidden": false,
+      "edgeW": 0,
+      "edgeOpacity": "0",
+      "scrollW": 1427,
+      "innerW": 1427,
+      "navVisible": true,
+      "cssW": "190px",
+      "sideCssW": "190px",
+      "sideFlex": "190px",
+      "sideOpacity": "1",
+      "edgeCssW": "0px",
+      "sideCls": "side",
+      "appCls": "app",
+      "errCount": 0
+    }
+  ],
+  [
+    "afterCtrlB",
+    {
+      "sideW": 0,
+      "mainW": 1427,
+      "hidden": true,
+      "appHidden": true,
+      "edgeW": 24,
+      "edgeOpacity": "1",
+      "scrollW": 1427,
+      "innerW": 1427,
+      "navVisible": true,
+      "cssW": "190px",
+      "sideCssW": "0px",
+      "sideFlex": "0px",
+      "sideOpacity": "0",
+      "edgeCssW": "24px",
+      "sideCls": "side hidden",
+      "appCls": "app side-hidden",
+      "errCount": 0
+    }
+  ],
+  [
+    "embed640",
+    {
+      "sideW": 190,
+      "mainW": 437,
+      "hidden": false,
+      "appHidden": false,
+      "edgeW": 0,
+      "edgeOpacity": "0",
+      "scrollW": 627,
+      "innerW": 627,
+      "navVisible": true,
+      "cssW": "190px",
+      "sideCssW": "190px",
+      "sideFlex": "190px",
+      "sideOpacity": "1",
+      "edgeCssW": "0px",
+      "sideCls": "side",
+      "appCls": "app",
+      "errCount": 0
+    }
+  ]
+]
