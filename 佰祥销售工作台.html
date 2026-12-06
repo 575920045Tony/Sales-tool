@@ -1576,9 +1576,6 @@ function editPart(k,id){
 function vEmbed(tab,desc,title){
  const hash=tab?'#'+tab:'';
  return '<div class="embed">'+
-  '<div class="embed-bar"><span class="mut">'+desc+'</span>'+
-  '<button class="btn sm" onclick="reloadEmbed(\''+tab+'\')">刷新</button>'+
-  '<a class="btn sm" href="index.html'+hash+'" target="_blank" rel="noopener">新窗口打开</a></div>'+
   '<iframe class="embed-frame" id="custFrame" src="index.html'+hash+'" title="'+title+'"></iframe></div>';
 }
 function reloadEmbed(tab){
