@@ -19,7 +19,7 @@
   },
   "build": {
     "appId": "com.baixiang.salesworkbench",
-    "productName": "佰祥销售工作台",
+    "productName": "工作台",
     "copyright": "Copyright © 2026 Tony",
     "directories": {
       "output": "dist",
@@ -36,11 +36,21 @@
     "electronDist": "node_modules/electron/dist",
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "佰祥销售工作台-安装版-${version}.${ext}"
+      "artifactName": "工作台-安装版-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -48,13 +58,13 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "佰祥销售工作台",
+      "shortcutName": "工作台",
       "deleteAppDataOnUninstall": false,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "佰祥销售工作台-便携版-${version}.${ext}"
+      "artifactName": "工作台-便携版-${version}.${ext}"
     }
   }
 }

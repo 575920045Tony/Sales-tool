@@ -428,9 +428,8 @@ th,td{white-space:normal;word-break:break-word;overflow-wrap:anywhere;vertical-a
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark">客</span><span>客户管理工具</span></div>
+  <div class="brand"><span class="brand-mark">客</span><span>项目管理</span></div>
   <div class="book-switch" id="bookSwitch">
-    <span class="book-label">套账</span>
     <button type="button" class="book-select" id="bookSelectBtn" title="点击选择 / 按住套账名拖动排序"></button>
     <select id="bookSelect" class="book-select" title="选择客户套账（每套独立数据）" style="display:none"></select>
     <button class="book-mini add" id="bookAddBtn" title="新建套账" onclick="createBook()">＋</button>
@@ -1277,31 +1276,65 @@ function collectBookRefs(){
         (pd.materials||[]).forEach(m=>{
           const mo=String(m.model||"").trim();if(!normModel(mo))return;
           out.push({brand:String(m.brand||""),model:mo,type:"物料",owner:String(pr.name||"")+(pd.name?" · "+pd.name:""),
-            date:String(pr.dueDate||""),note:String(m.application||m.note||""),extra:m.usage?"用量 "+m.usage:"",bookId:bid,bookName:bname});
+            date:String(pr.dueDate||""),note:String(m.application||m.note||""),extra:m.usage?"用量 "+m.usage:"",bookId:bid,bookName:bname,
+            projectId:pr.id,productId:pd.id,bizKind:"project",bizId:pd.id});
         });
       });
     });
     (d.quotes||[]).forEach(q=>{
       const mo=String(q.model||"").trim();if(!normModel(mo))return;
       out.push({brand:String(q.brand||""),model:mo,type:"报价",owner:String(q.customer||""),date:String(q.date||""),
-        note:String(q.note||""),extra:q.amount?"金额 "+q.amount:"",bookId:bid,bookName:bname});
+        note:String(q.note||""),extra:q.amount?"金额 "+q.amount:"",bookId:bid,bookName:bname,
+        projectId:String(q.projectId||""),productId:String(q.productId||""),bizKind:"quote",bizId:q.id});
     });
     (d.samples||[]).forEach(s=>{
       const mo=sampleModelOf(s);if(!normModel(mo))return;
+      let prodId=String(s.productId||"");
+      const pr=d.projects&&d.projects[s.projectId];
+      if(!prodId&&pr)(pr.products||[]).forEach(pd=>(pd.materials||[]).forEach(m=>{if(String(m.model||"").trim()===mo)prodId=pd.id}));
       out.push({brand:String(s.brand||""),model:mo,type:"送样",owner:String(s.customer||""),date:String(s.date||""),
-        note:String(s.note||""),extra:s.qty?"数量 "+s.qty:"",bookId:bid,bookName:bname});
+        note:String(s.note||""),extra:s.qty?"数量 "+s.qty:"",bookId:bid,bookName:bname,
+        projectId:String(s.projectId||""),productId:prodId,bizKind:"sample",bizId:s.id});
     });
   });
   return out;
 }
+/* 产品数统计：遍历全部套账的所有项目产品，供父页面工作台「客户项目汇总 / 在推产品」关联 */
+function collectProductStats(){
+  const byBook=[],books=(typeof booksMeta!=="undefined"&&booksMeta&&Array.isArray(booksMeta.list))?booksMeta.list:[];
+  let total=0;
+  books.forEach(b=>{
+    const d=booksCache.get(b.id);if(!d)return;
+    let n=0;const products=[];
+    Object.values(d.projects||{}).forEach(pr=>{
+      (pr.products||[]).forEach(pd=>{
+        n++;
+        const mats=(pd.materials||[]);
+        const brands=Array.from(new Set(mats.map(m=>String(m.brand||"").trim()).filter(Boolean)));
+        const models=Array.from(new Set(mats.map(m=>String(m.model||"").trim()).filter(Boolean)));
+        products.push({
+          name:String(pd.name||""),
+          project:String(pr.name||""),
+          status:String(pr.status||""),
+          owner:String(pd.owner&&d.people&&d.people[pd.owner]?d.people[pd.owner].name:(pd.owner||"")),
+          brand:brands.join(" / "),
+          model:models.slice(0,3).join(" / ")+(models.length>3?" …":""),
+          note:String(pd.note||"")
+        });
+      });
+    });
+    total+=n;byBook.push({bookName:String(b.name||""),count:n,products:products});
+  });
+  return {total:total,byBook:byBook};
+}
 function pushModelRefs(){
   try{
     if(typeof booksMeta==="undefined"||!booksMeta)return;
-    const items=collectBookRefs(),sig=JSON.stringify(items);
+    const items=collectBookRefs(),prodStats=collectProductStats(),sig=JSON.stringify({items:items,prodStats:prodStats});
     if(sig===_modelRefsSig)return;
     _modelRefsSig=sig;
-    localStorage.setItem(MODEL_REFS_KEY,JSON.stringify({items:items,ts:Date.now()}));
-    if(window.parent&&window.parent!==window)window.parent.postMessage({__bx:"model-refs",items:items},"*");
+    localStorage.setItem(MODEL_REFS_KEY,JSON.stringify({items:items,prodStats:prodStats,ts:Date.now()}));
+    if(window.parent&&window.parent!==window)window.parent.postMessage({__bx:"model-refs",items:items,prodStats:prodStats},"*");
   }catch(e){}
 }
 function globalModelAtt(brand,model){
@@ -1343,10 +1376,32 @@ function applyModelRename(d){
   }
 }
 readModelLink();
+/* 从规格书关联明细跳来：切套账 → 切项目/报价/送样标签 → 高亮项目/产品或业务行 */
+function gotoProjectFromParent(d){
+  const bid=String(d.bookId||"");
+  const apply=()=>{
+    clearFocusHighlights();
+    if(d.projectId) focusProjectId=d.projectId;
+    if(d.productId) focusProductId=d.productId;
+    if((d.bizKind==="quote"||d.bizKind==="sample")&&d.bizId) focusBiz={kind:d.bizKind,id:d.bizId};
+    switchTab(focusBiz?focusBiz.kind:"project");
+    setTimeout(()=>{
+      let el=null;
+      if(d.productId) el=document.getElementById("product-"+d.productId);
+      else if(focusBiz) el=document.querySelector('tr[data-biz-row="'+focusBiz.id+'"]');
+      else if(d.projectId) el=document.querySelector(".project-card.flash");
+      if(el&&el.scrollIntoView) el.scrollIntoView({block:"center",behavior:"smooth"});
+    },90);
+  };
+  if(bid&&typeof booksMeta!=="undefined"&&booksMeta&&bid!==booksMeta.currentId&&booksMeta.list.some(b=>b.id===bid)){
+    switchBook(bid,{silent:true});setTimeout(apply,90);
+  }else apply();
+}
 window.addEventListener("message",e=>{
   const d=e.data;if(!d) return;
   if(d.__bx==="model-link-changed"){readModelLink();if(currentTab==="project") render()}
   if(d.__bx==="model-renamed")applyModelRename(d);
+  if(d.__bx==="goto-project")gotoProjectFromParent(d);
 });
 window.addEventListener("storage",e=>{
   if(e.key===MODEL_RENAMED_KEY&&e.newValue){try{applyModelRename(JSON.parse(e.newValue))}catch(err){}}

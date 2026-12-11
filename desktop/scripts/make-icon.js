@@ -1,6 +1,6 @@
 'use strict';
 
-/* 用 Chromium 渲染应用图标（与界面上「佰」logo 同风格），并合成多尺寸 .ico */
+/* 用 Chromium 渲染应用图标（篆刻白文印章「赢」字），并合成多尺寸 .ico */
 const { app, BrowserWindow, nativeImage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,30 +9,42 @@ const OUT = path.join(__dirname, '..', 'build');
 
 const HTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
   html,body{margin:0;padding:0;width:512px;height:512px;background:transparent;overflow:hidden}
-  .box{
-    position:relative;width:512px;height:512px;border-radius:116px;
-    background:linear-gradient(135deg,#3a9ae0 0%,#2f8ed6 42%,#1a5b93 100%);
-    display:flex;align-items:center;justify-content:center;
-    box-shadow:inset 0 -26px 70px rgba(0,0,0,.20), inset 0 16px 40px rgba(255,255,255,.16);
+  /* 篆刻白文印：朱砂红印面 + 留白「赢」字 + 斑驳印边 */
+  .seal{
+    position:relative;width:512px;height:512px;border-radius:96px;
+    background:linear-gradient(145deg,#C4362C 0%,#B12C22 48%,#8E1E16 100%);
+    box-shadow:inset 0 -22px 60px rgba(70,8,4,.34), inset 0 16px 40px rgba(255,160,140,.18), 0 18px 40px rgba(120,20,14,.28);
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
   }
+  /* 印面斑驳肌理 */
+  .grain{position:absolute;inset:0;opacity:.5;mix-blend-mode:screen;
+    background:
+      radial-gradient(circle at 18% 24%,rgba(255,235,225,.55) 0 3px,transparent 4px),
+      radial-gradient(circle at 82% 30%,rgba(255,235,225,.42) 0 5px,transparent 7px),
+      radial-gradient(circle at 30% 78%,rgba(255,235,225,.38) 0 4px,transparent 6px),
+      radial-gradient(circle at 74% 72%,rgba(255,235,225,.5) 0 3px,transparent 5px),
+      radial-gradient(circle at 55% 12%,rgba(90,10,6,.5) 0 8px,transparent 11px),
+      radial-gradient(circle at 12% 60%,rgba(90,10,6,.45) 0 7px,transparent 10px);
+  }
+  /* 内印框（白文边框） */
+  .frame{
+    position:absolute;inset:44px;border-radius:36px;
+    border:11px solid rgba(255,248,242,.94);
+    box-shadow:inset 0 0 0 5px rgba(177,44,34,.92), 0 0 0 0 rgba(0,0,0,0);
+  }
+  .frame::after{content:"";position:absolute;inset:14px;border-radius:24px;border:2px solid rgba(255,248,242,.34)}
   .glyph{
-    font:700 268px/1 "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
-    color:#fff;margin-top:-26px;letter-spacing:-6px;
-    text-shadow:0 10px 28px rgba(0,0,0,.22);
-  }
-  .bar{
-    position:absolute;left:96px;right:96px;bottom:104px;height:16px;border-radius:8px;
-    background:rgba(255,255,255,.62);
-  }
-  .bar2{
-    position:absolute;left:96px;right:150px;bottom:72px;height:16px;border-radius:8px;
-    background:rgba(255,255,255,.32);
+    position:relative;z-index:2;
+    font-family:"STXingkai","华文行楷","STKaiti","华文楷体","KaiTi","STSong",serif;
+    font-weight:700;font-size:298px;line-height:1;color:#FFF8F2;
+    margin-top:-14px;letter-spacing:-10px;
+    text-shadow:0 4px 10px rgba(80,10,6,.30);
   }
 </style></head><body>
-  <div class="box">
-    <div class="glyph">佰</div>
-    <div class="bar"></div>
-    <div class="bar2"></div>
+  <div class="seal">
+    <div class="grain"></div>
+    <div class="frame"></div>
+    <div class="glyph">赢</div>
   </div>
 </body></html>`;
 

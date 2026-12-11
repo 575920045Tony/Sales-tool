@@ -242,12 +242,42 @@ const PY_THUMB = [
 '    pass',
 'sys.exit(1)'
 ].join('\n');
-function ensureThumb(file,brand,name){
+/* 找一个真正能跑 PyMuPDF 的 Python：WindowsApps 占位符会拦截 'python'，必须逐个探测
+   探测失败不永久缓存：隔 30 秒允许重试，避免启动瞬间 Python 未就绪导致整段会话都出不了真实首页图 */
+let _thumbPython,_thumbProbeAt=0;
+function thumbPython(){
+  if(_thumbPython)return _thumbPython;
+  if(_thumbPython===null && Date.now()-_thumbProbeAt<30000)return null;
+  _thumbProbeAt=Date.now();
+  const cands=[];
+  const push=p=>{if(p&&cands.indexOf(p)<0)cands.push(p)};
+  /* 1) 常见真实安装路径 */
+  if(process.platform==='win32'){
+    const local=process.env.LOCALAPPDATA||'',home=os.homedir();
+    push(path.join(home,'.workbuddy','binaries','python','versions','3.13.12','python.exe'));
+    try{const vdir=path.join(home,'.workbuddy','binaries','python','versions');fs.readdirSync(vdir).sort().reverse().forEach(v=>push(path.join(vdir,v,'python.exe')))}catch(e){}
+    try{const pd=path.join(local,'Programs','Python');fs.readdirSync(pd).sort().reverse().forEach(v=>push(path.join(pd,v,'python.exe')))}catch(e){}
+    ['C:\\Python313\\python.exe','C:\\Python312\\python.exe','C:\\Python311\\python.exe','C:\\Python310\\python.exe'].forEach(push);
+  }
+  push(process.platform==='win32'?'python.exe':'python3');
+  push(process.platform==='win32'?'py':'python3');
+  /* 2) 逐个验证能否 import fitz（或 pymupdf） */
+  const probe='import importlib,sys;sys.exit(0 if (importlib.util.find_spec("fitz") or importlib.util.find_spec("pymupdf")) else 1)';
+  for(const exe of cands){
+    try{
+      const r=spawnSync(exe,['-c',probe],{timeout:6000,encoding:'utf8',windowsHide:true});
+      if(r.status===0){_thumbPython=exe;return exe}
+    }catch(e){}
+  }
+  _thumbPython=null;return null;
+}
+function ensureThumb(file,brand,name,force){
   try{
     if(!file||!fs.existsSync(file))return;
     const dir=thumbDir(brand);fs.mkdirSync(dir,{recursive:true});
     const base=thumbBase(brand,name),png=path.join(dir,base+'.png'),svg=path.join(dir,base+'.svg');
-    if(fs.existsSync(png)||fs.existsSync(svg))return;
+    /* 关键：只有 SVG 兜底图时也必须继续尝试生成真实 PNG 首页图；仅当真实 PNG 已存在才跳过 */
+    if(!force&&fs.existsSync(png))return;
     if(/\.(png|jpe?g|gif|webp|bmp)$/i.test(name)){
       try{
         const img=nativeImage.createFromPath(file);
@@ -257,12 +287,39 @@ function ensureThumb(file,brand,name){
     try{
       const py=path.join(os.tmpdir(),'bx_workbench_thumb.py');
       fs.writeFileSync(py,PY_THUMB,'utf8');
-      const cmd=process.platform==='win32'?'python':'python3';
-      const r=spawnSync(cmd,[py,file,png],{timeout:12000,encoding:'utf8'});
-      if(r.status===0&&fs.existsSync(png))return;
+      const exe=thumbPython();
+      if(exe){
+        const r=spawnSync(exe,[py,file,png],{timeout:12000,encoding:'utf8',windowsHide:true});
+        if(r.status===0&&fs.existsSync(png)){try{if(fs.existsSync(svg))fs.unlinkSync(svg)}catch(e){};return;}
+      }
     }catch(e){}
-    try{fs.writeFileSync(svg,genericThumbSVG(name),'utf8');}catch(e){}
+    if(!fs.existsSync(png))try{fs.writeFileSync(svg,genericThumbSVG(name),'utf8')}catch(e){}
   }catch(e){ console.log('[main] ensureThumb fail',e.message); }
+}
+/* 生成封面的最终 dataUrl：先确保真实首页 PNG 已生成，优先返回 PNG；
+   这样前端拿到的是同步可用的 dataUrl，不再依赖浏览器端 Image.onload 二次转换。 */
+function thumbDataUrl(file,brand,name){
+  try{
+    if(!name)return '';
+    ensureThumb(file,brand,name,true);
+    const dir=thumbDir(brand),base=thumbBase(brand,name);
+    const png=path.join(dir,base+'.png'),svg=path.join(dir,base+'.svg');
+    if(fs.existsSync(png)){
+      /* 压缩为 JPEG（宽≤880）再内联，避免把整页 PNG 塞进 localStorage 导致超限 */
+      try{
+        let img=nativeImage.createFromPath(png);
+        if(!img.isEmpty()){
+          const sz=img.getSize();
+          if(sz&&sz.width>880)img=img.resize({width:880,quality:'good'});
+          const jpg=img.toJPEG(84);
+          if(jpg&&jpg.length)return 'data:image/jpeg;base64,'+jpg.toString('base64');
+        }
+      }catch(e){}
+      return 'data:image/png;base64,'+fs.readFileSync(png).toString('base64');
+    }
+    if(fs.existsSync(svg))return 'data:image/svg+xml;base64,'+fs.readFileSync(svg).toString('base64');
+  }catch(e){ console.log('[main] thumbDataUrl fail',e.message); }
+  return '';
 }
 
 /* ===== 附件链接自愈：精确路径 → 文件名索引 → 主动重链 ===== */
@@ -347,9 +404,10 @@ function registerDataIPC(){
           const brand=safeBrandName(args[0]),name=path.basename(String(args[1]||''));
           const base=thumbBase(brand,name),dir=thumbDir(brand);
           let png=path.join(dir,base+'.png'),svg=path.join(dir,base+'.svg');
-          if(!fs.existsSync(png)&&!fs.existsSync(svg)){
+          /* 始终尝试真实首页图：即使存在旧 SVG 兜底图也要重建 PNG（Python 探测失败曾导致大量假封面） */
+          if(!fs.existsSync(png)){
             const found=resolveDocFile(brand,name)||path.join(DOC_ROOT,brand,name);
-            ensureThumb(found,brand,name);
+            if(found&&fs.existsSync(found))ensureThumb(found,brand,name,true);
           }
           if(fs.existsSync(png))r='data:image/png;base64,'+fs.readFileSync(png).toString('base64');
           else if(fs.existsSync(svg))r='data:image/svg+xml;base64,'+fs.readFileSync(svg).toString('base64');
@@ -406,7 +464,9 @@ function registerDataIPC(){
           fs.copyFileSync(src,dest);
           ensureThumb(dest,brand,name);
           indexDocFile(path.join(brand,name));
-          return {name,size:fs.statSync(dest).size};
+          /* 上传即生成真实首页封面并内联返回，前端直接固化，避免二次异步转换失败 */
+          const cover=thumbDataUrl(dest,brand,name);
+          return {name,size:fs.statSync(dest).size,cover:cover};
         }
         case 'imgPick': {
           const res=await dialog.showOpenDialog(mainWin,{
@@ -522,7 +582,7 @@ function createWindow() {
     height: 900,
     minWidth: 1080,
     minHeight: 680,
-    title: '佰祥销售工作台',
+    title: '工作台',
     backgroundColor: '#0f2233',
     fullscreen: false,
     autoHideMenuBar: true,

@@ -184,6 +184,10 @@ a{color:var(--primary)}
 .catalog-item:hover{background:#F5F5F5;border-color:#D9D9D9;transform:translateY(-1px)}
 .catalog-item:active{transform:translateY(0)}
 .catalog-empty{color:#7F7F7F;font-size:12px}
+.catalog-hint{font-size:11px;color:#9CA3AF;white-space:nowrap;margin-left:8px}
+.catalog-item[draggable="true"]{cursor:grab}
+.catalog-item.dragging{opacity:.38;cursor:grabbing;transform:none}
+.catalog-item.dragover{box-shadow:inset 3px 0 0 #00A585;background:#F0FDF9}
 .product.flash{outline:2px solid #D9D9D9;outline-offset:-2px;background:#F5F5F5}
 /* ---------- 人员表格 ---------- */
 .table-wrap{overflow:auto;max-width:1400px}
@@ -295,14 +299,14 @@ th.people-filter:hover{color:var(--primary);background:var(--primary-soft)}
 .overlay.show{opacity:1;pointer-events:auto}
 .drawer{position:fixed;right:0;top:0;bottom:0;width:min(420px,92vw);background:#fff;box-shadow:-8px 0 30px rgba(25,25,25,.15);transform:translateX(102%);transition:transform .22s;z-index:80;display:flex;flex-direction:column}
 .drawer.show{transform:translateX(0)}
-.drawer-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.drawer-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex:0 0 auto}
 .drawer-head h3{font-size:17px;flex:1}
-.drawer-body{padding:18px 20px;overflow:auto;flex:1}
+.drawer-body{padding:18px 20px;overflow:auto;flex:1 1 auto;min-height:0}
 .field-view{border-bottom:1px solid #F7F7F7;padding:8px 0;display:flex;gap:12px;cursor:pointer;border-radius:6px;transition:background .12s}
 .field-view:hover{background:var(--primary-soft)}
 .field-view .k{width:88px;flex:none;color:var(--muted);font-size:12px;padding-top:2px}
 .field-view .v{flex:1;white-space:pre-wrap;word-break:break-word}
-.drawer-foot{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+.drawer-foot{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex:0 0 auto}
 .related{margin-top:18px;padding:12px;background:#FAFAFA;border-radius:9px;font-size:12px;color:#7F7F7F}
 .related b{color:var(--text)}
 .related div{padding:3px 0}
@@ -331,9 +335,9 @@ table tr.flash td{background:#F5F5F5;box-shadow:inset 0 2px 0 #D9D9D9,inset 0 -2
 .modal-wrap{position:fixed;inset:0;background:rgba(25,25,25,.4);display:none;align-items:center;justify-content:center;z-index:90;padding:20px}
 .modal-wrap.show{display:flex}
 .modal{background:#fff;border-radius:14px;width:min(520px,96vw);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(25,25,25,.25)}
-.modal-head{padding:16px 20px;border-bottom:1px solid var(--border);font-size:16px;font-weight:700}
-.modal-body{padding:18px 20px;overflow:auto}
-.modal-foot{padding:12px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.modal-head{padding:16px 20px;border-bottom:1px solid var(--border);font-size:16px;font-weight:700;flex:0 0 auto}
+.modal-body{padding:18px 20px;overflow:auto;flex:1 1 auto;min-height:0}
+.modal-foot{padding:12px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;flex:0 0 auto}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .form-field{display:flex;flex-direction:column;gap:5px}
 .form-field.full{grid-column:1/-1}
@@ -424,13 +428,58 @@ th,td{white-space:normal;word-break:break-word;overflow-wrap:anywhere;vertical-a
   .tabs{gap:2px;padding:3px}
   .alpha-index{flex-basis:20px}
 }
+/* ===== 交互特效增强（纯悬停反馈，无入场动画，避免切换头晕） ===== */
+/* 标签/套账按钮：切换与按压反馈 */
+.tab{transition:background .18s,color .18s,transform .16s,box-shadow .18s}
+.tab:hover:not(.active){background:#FFFFFF;color:var(--text)}
+.tab:active{transform:scale(.96)}
+.book-mini,.btn-icon,.wheel-btn{transition:transform .16s,background .18s,color .18s,box-shadow .18s}
+.book-mini:active,.btn-icon:active,.wheel-btn:active{transform:scale(.9)}
+.book-item{transition:background .16s,transform .16s}
+.book-item:hover:not(.on){transform:translateX(2px)}
+/* 按钮按压与微光 */
+.btn{transition:transform .16s,box-shadow .2s,border-color .2s,background .16s}
+.btn:active{transform:scale(.97)}
+.btn-primary:hover{box-shadow:0 4px 12px rgba(0,194,154,.28)}
+.book-mini.add:hover{box-shadow:0 2px 8px rgba(0,194,154,.24)}
+/* 卡片：项目卡与表格容器悬停抬升 + 顶部光条 */
+.card{position:relative;transition:transform .24s cubic-bezier(.2,.8,.2,1),box-shadow .26s,border-color .24s}
+.card::before{content:'';position:absolute;left:0;top:0;right:0;height:2px;background:linear-gradient(90deg,#00A585,#2563EB,#7C5CD6);opacity:0;transform:scaleX(.2);transform-origin:left;transition:opacity .25s,transform .4s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:2}
+.card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(25,25,25,.11);border-color:#D4D4D8}
+.card:hover::before{opacity:1;transform:scaleX(1)}
+.project-card{transition:transform .24s cubic-bezier(.2,.8,.2,1),box-shadow .26s,border-color .24s}
+.project-card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(25,25,25,.12);border-color:#D4D4D8}
+.project-head{transition:background .2s}
+.project-card:hover .project-head{background:#F5FBF9}
+.project-head .pname{transition:color .18s}
+.project-card:hover .project-head .pname{color:#00A585}
+/* 表格行：悬停高亮 + 左色条 + 轻微右移（保留原 hover 背景改写） */
+table:not(.cal) tbody tr{transition:background .16s,box-shadow .16s}
+table:not(.cal) tbody tr:hover{background:#F0FDF9;box-shadow:inset 3px 0 0 #00A585}
+table:not(.cal) tbody tr:hover td{background:transparent;transform:translateX(2px)}
+table:not(.cal) td{transition:transform .16s,background .16s}
+/* 组织架构节点：悬停提亮，拖拽时降低动效避免干扰 */
+.node{transition:filter .18s}
+.node:not(.dragging):hover{filter:drop-shadow(0 3px 8px rgba(25,25,25,.16))}
+.node-tools,.fold-ctrl{transition:opacity .16s,transform .16s}
+/* 搜索/筛选控件聚焦微光 */
+input:focus,select:focus,textarea:focus{outline:none;border-color:#00C29A;box-shadow:0 0 0 3px rgba(0,194,154,.14)}
+/* 抽屉/弹窗出现时的轻微滑入 */
+.modal-wrap.show .modal{animation:uiSlideIn .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes uiSlideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* 项目页：回到顶部悬浮按钮（半透明，抬头滚出视口才出现） */
+.to-top-btn{position:fixed;right:24px;bottom:26px;width:44px;height:44px;border-radius:50%;border:5px solid #2BA6A6;background-color:rgba(255,255,255,.72);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232BA6A6' d='M12 2 L22 12 H15 V22 H9 V12 H2 Z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:center;background-size:22px 22px;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);color:transparent;font-size:0;line-height:1;display:flex;align-items:center;justify-content:center;box-sizing:border-box;box-shadow:0 4px 14px rgba(25,25,25,.10);z-index:55;opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .25s ease,transform .25s ease,background-color .2s}
+#view-project:not(.active) .to-top-btn{display:none}
+.to-top-btn.show{opacity:.52;pointer-events:auto;transform:none}
+.to-top-btn:hover{opacity:.95;background-color:rgba(255,255,255,.95);transform:translateY(-2px)}
+.to-top-btn:active{transform:translateY(0) scale(.94)}
+@media(prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
 </style>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark">客</span><span>客户管理工具</span></div>
+  <div class="brand"><span class="brand-mark">客</span><span>项目管理</span></div>
   <div class="book-switch" id="bookSwitch">
-    <span class="book-label">套账</span>
     <button type="button" class="book-select" id="bookSelectBtn" title="点击选择 / 按住套账名拖动排序"></button>
     <select id="bookSelect" class="book-select" title="选择客户套账（每套独立数据）" style="display:none"></select>
     <button class="book-mini add" id="bookAddBtn" title="新建套账" onclick="createBook()">＋</button>
@@ -512,6 +561,7 @@ th,td{white-space:normal;word-break:break-word;overflow-wrap:anywhere;vertical-a
       <button class="btn btn-primary" id="addProjectBtn">＋ 新建项目</button>
     </div>
     <div class="project-list" id="projectList"></div>
+    <button class="to-top-btn" id="projectToTop" type="button" title="回到当前项目顶部">↑</button>
   </section>
 
   <!-- 人员档案 -->
@@ -1300,14 +1350,45 @@ function collectBookRefs(){
   });
   return out;
 }
+/* 产品数统计：遍历全部套账的所有项目产品，供父页面工作台「客户项目汇总 / 在推产品」关联 */
+function collectProductStats(){
+  const byBook=[],books=(typeof booksMeta!=="undefined"&&booksMeta&&Array.isArray(booksMeta.list))?booksMeta.list:[];
+  let total=0;
+  books.forEach(b=>{
+    const d=booksCache.get(b.id);if(!d)return;
+    let n=0;const products=[];
+    Object.values(d.projects||{}).forEach(pr=>{
+      (pr.products||[]).forEach(pd=>{
+        n++;
+        const mats=(pd.materials||[]);
+        const brands=Array.from(new Set(mats.map(m=>String(m.brand||"").trim()).filter(Boolean)));
+        const models=Array.from(new Set(mats.map(m=>String(m.model||"").trim()).filter(Boolean)));
+        products.push({
+          bookId:String(b.id||""),
+          projectId:String(pr.id||""),
+          productId:String(pd.id||""),
+          name:String(pd.name||""),
+          project:String(pr.name||""),
+          status:String(pr.status||""),
+          owner:String(pd.owner&&d.people&&d.people[pd.owner]?d.people[pd.owner].name:(pd.owner||"")),
+          brand:brands.join(" / "),
+          model:models.slice(0,3).join(" / ")+(models.length>3?" …":""),
+          note:String(pd.note||"")
+        });
+      });
+    });
+    total+=n;byBook.push({bookName:String(b.name||""),count:n,products:products});
+  });
+  return {total:total,byBook:byBook};
+}
 function pushModelRefs(){
   try{
     if(typeof booksMeta==="undefined"||!booksMeta)return;
-    const items=collectBookRefs(),sig=JSON.stringify(items);
+    const items=collectBookRefs(),prodStats=collectProductStats(),sig=JSON.stringify({items:items,prodStats:prodStats});
     if(sig===_modelRefsSig)return;
     _modelRefsSig=sig;
-    localStorage.setItem(MODEL_REFS_KEY,JSON.stringify({items:items,ts:Date.now()}));
-    if(window.parent&&window.parent!==window)window.parent.postMessage({__bx:"model-refs",items:items},"*");
+    localStorage.setItem(MODEL_REFS_KEY,JSON.stringify({items:items,prodStats:prodStats,ts:Date.now()}));
+    if(window.parent&&window.parent!==window)window.parent.postMessage({__bx:"model-refs",items:items,prodStats:prodStats},"*");
   }catch(e){}
 }
 function globalModelAtt(brand,model){
@@ -1572,6 +1653,32 @@ function applyTabOrder(){
   state.meta.tabOrder=DEFAULT_TAB_ORDER.slice();
 }
 $("#tabs").addEventListener("click",e=>{ const b=e.target.closest(".tab"); if(b) switchTab(b.dataset.tab); });
+/* 项目页：项目抬头（view-toolbar）滚出视口时显示右下角半透明按钮，点击回到「当前所在项目」的抬头 */
+(function(){
+  const view=$("#view-project"),btn=$("#projectToTop"); if(!view||!btn) return;
+  /* 当前项目 = 视口内占比最大的项目卡片；跨两个项目时按正在看的那个算 */
+  let currentCard=null;
+  function updateCurrentCard(){
+    const cards=view.querySelectorAll(".project-card");
+    if(!cards.length){ currentCard=null; return; }
+    const vr=view.getBoundingClientRect();
+    let best=null,bestOverlap=0;
+    cards.forEach(c=>{
+      const r=c.getBoundingClientRect();
+      const overlap=Math.min(r.bottom,vr.bottom)-Math.max(r.top,vr.top);
+      if(overlap>bestOverlap){ bestOverlap=overlap; best=c; }
+    });
+    currentCard=best;
+  }
+  view.addEventListener("scroll",()=>{ updateCurrentCard(); btn.classList.toggle("show",view.scrollTop>60); },{passive:true});
+  btn.addEventListener("click",()=>{
+    if(!currentCard) updateCurrentCard();
+    if(!currentCard){ view.scrollTo({top:0,behavior:"smooth"}); return; }
+    /* 只滚到该项目卡片顶部（留 8px 呼吸位），不动页面其它部分 */
+    const delta=currentCard.getBoundingClientRect().top-view.getBoundingClientRect().top-8;
+    view.scrollTo({top:Math.max(0,view.scrollTop+delta),behavior:"smooth"});
+  });
+})();
 
 /* ==================== 2. 通用弹窗 ==================== */
 let modalSubmit=null;
@@ -2782,7 +2889,14 @@ function materialFilterValues(pd,key){
 function materialRows(prId,pd){
   const all=Array.isArray(pd.materials)?pd.materials:[];
   const brandSet=matFilterSet(pd.id,"brand"),modelSet=matFilterSet(pd.id,"model");
-  const rows=all.map((m,i)=>({m:m,i:i})).filter(x=>(!brandSet.size||brandSet.has(String(x.m.brand||"").trim()))&&(!modelSet.size||modelSet.has(String(x.m.model||"").trim()))).map(({m,i})=>{
+  /* 物料展示顺序：先按品牌名首字母，同品牌再按型号名；保留原始索引 i，编辑/删除/跟进定位不受影响 */
+  const sorted=all.map((m,i)=>({m:m,i:i})).sort((a,b)=>{
+    const ba=String(a.m.brand||"").trim(),bb=String(b.m.brand||"").trim();
+    const bc=ba.localeCompare(bb,"zh-CN",{sensitivity:"base"});
+    if(bc) return bc;
+    return String(a.m.model||"").trim().localeCompare(String(b.m.model||"").trim(),"zh-CN",{numeric:true,sensitivity:"base"});
+  });
+  const rows=sorted.filter(x=>(!brandSet.size||brandSet.has(String(x.m.brand||"").trim()))&&(!modelSet.size||modelSet.has(String(x.m.model||"").trim()))).map(({m,i})=>{
     const key=prId+"|"+pd.id+"|"+i,fs=Array.isArray(m.follows)?m.follows:[],open=matFollowOpen.has(key);
     const followHtml=open?'<tr class="mat-follow-row"><td colspan="8"><div class="mat-follows">'+(fs.length?fs.map((fj,j)=>'<div class="mat-follow-item"><time>'+esc(mfTime(fj.t))+"</time>"+'<span class="mf-text">'+esc(fj.text)+"</span>"+'<button class="btn-icon" data-del-mat-follow="'+esc(key)+"|"+j+'" title="删除该记录">×</button></div>').join(""):'<div class="muted" style="font-size:11px">暂无跟进记录</div>')+
       '<div class="mat-follow-add"><input type="text" data-mat-follow-input="'+esc(key)+'" placeholder="输入跟进内容，回车添加"><button class="btn btn-sm" data-add-mat-follow="'+esc(key)+'">添加</button></div></div></td></tr>':"";
@@ -2843,15 +2957,17 @@ function renderProjects(){
   const wrap=$("#projectList"),list=Object.values(state.projects);
   if(!list.length){ wrap.innerHTML='<div class="empty">还没有项目，点击右上角「新建项目」开始</div>'; return; }
   wrap.innerHTML=list.map(pr=>{
-    const catalog=pr.products.length?pr.products.map(pd=>'<button class="catalog-item" data-goto-product="'+esc(pr.id)+'|'+esc(pd.id)+'" title="点击跳转到对应产品">'+esc(pd.name)+"</button>").join(""):'<span class="catalog-empty">暂无产品，点击下方「添加产品」</span>';
+    /* 产品详情顺序严格跟随「产品清单」顺序：两者共用同一数组 prods，清单拖放重排后一并生效 */
+    const prods=pr.products||[];
+    const catalog=prods.length?prods.map(pd=>'<button class="catalog-item" draggable="true" data-catalog-item="'+esc(pr.id)+'|'+esc(pd.id)+'" data-goto-product="'+esc(pr.id)+'|'+esc(pd.id)+'" title="按住拖放排序，点击跳转到对应产品">'+esc(pd.name)+"</button>").join(""):'<span class="catalog-empty">暂无产品，点击下方「添加产品」</span>';
     return '<div class="card project-card'+(focusProjectId===pr.id?" flash":"")+'"><div class="project-head"><span class="pname">'+esc(pr.name)+"</span>"+
       '<span class="status '+prStatusCls(pr.status)+'">'+esc(pr.status)+"</span>"+
       '<span class="progress-bar"><i style="width:'+Math.max(0,Math.min(100,pr.progress))+'%"></i></span><span class="muted">'+pr.progress+"%</span>"+
       '<span class="muted">'+esc(pr.planDate||"—")+" → "+esc(pr.dueDate||"—")+"</span>"+
       '<span class="pnote">'+esc(pr.note||"")+"</span>"+
       '<button class="btn-icon" data-edit-project="'+esc(pr.id)+'" title="编辑项目">✎</button><button class="btn-icon" data-del-project="'+esc(pr.id)+'" title="删除项目">🗑</button></div>'+
-      '<div class="add-row" style="border-bottom:1px dashed var(--border)"><b style="font-size:12px">项目清单：</b><span class="catalog-list">'+catalog+'</span></div>'+
-      pr.products.map(pd=>{
+      '<div class="add-row" style="border-bottom:1px dashed var(--border)"><b style="font-size:12px">产品清单：</b><span class="catalog-list" data-project="'+esc(pr.id)+'">'+catalog+'</span><span class="catalog-hint">按住名称拖放排序</span></div>'+
+      prods.map(pd=>{
         const owner=pdOwner(pd);
         return '<div class="product'+(focusProductId===pd.id?" flash":"")+'" id="product-'+esc(pd.id)+'">'+
           '<div class="product-head"><span class="prodname">'+esc(pd.name)+"</span>"+
@@ -2877,6 +2993,7 @@ function renderProjects(){
 function projectFormFields(){ return [["name","项目名称","text"],["status","项目状态","select:未开始,评估中,进行中,已完成"],["progress","进度（0-100）","text"],["planDate","计划日期","date"],["dueDate","截止日期","date"],["note","备注","textarea"]]; }
 $("#addProjectBtn").addEventListener("click",()=>openFormModal({title:"新建项目",fields:projectFormFields(),values:{status:"未开始",progress:0},onSubmit:v=>{
   if(!v.name.trim()){ toast("项目名称不能为空",true); return false; }
+  if(Object.values(state.projects).some(p=>p.name===v.name.trim())){ toast("当前套账下已存在同名项目，请换个名称",true); return false; }
   const id=newId("pr"); state.projects[id]={id,name:v.name.trim(),note:v.note,status:v.status,progress:Math.max(0,Math.min(100,Number(v.progress)||0)),planDate:v.planDate,dueDate:v.dueDate,members:[],products:[]};
   save(); render(); toast("已新建项目");
 }}));
@@ -2911,6 +3028,8 @@ function editMaterial(prId,pdId,idx){
     fields:[["brand","品牌","select:"+brandOpts.join(",")],["model","型号","text"],["application","应用","text"],["usage","单机用量","text"],["note","备注","textarea"],["attachment","上传附件","file"]],
     values:m||{},onSubmit:async v=>{
       if(!v.brand.trim()&&!v.model.trim()){ toast("品牌或型号至少填一项",true); return false; }
+      const model=v.model.trim();
+      if(model&&(pd.materials||[]).some((x,xi)=>xi!==idx&&String(x.model||"").trim()===model)){ toast("该产品下已存在相同型号："+model+"，请勿重复添加",true); return false; }
       const attachment=await attachmentFromPending(pendingMatFile);
       const data=Object.assign({},m||{},{brand:v.brand.trim(),model:v.model.trim(),application:(v.application||"").trim(),usage:v.usage.trim(),note:v.note,attachment:attachment});
       if(m) pd.materials[idx]=data; else pd.materials.push(data);
@@ -2923,15 +3042,53 @@ function editMaterial(prId,pdId,idx){
     releasePendingFile(pendingMatFile); pendingMatFile=makePendingFile(f); renderMatAttachInfo();
   });
 }
+/* 产品清单：按住产品名拖放排序（仅同一项目内，不改产品归属）
+   dragover 只做 DOM 预览；真正的数据提交放到 dragend（一定触发），避免松手落在 chip 空隙时 drop 不命中导致顺序丢失 */
+let catalogDrag=null,catalogDragEndAt=0,catalogDragMoved=false;
+$("#projectList").addEventListener("dragstart",e=>{
+  const it=e.target.closest("[data-catalog-item]"); if(!it) return;
+  catalogDrag=it.dataset.catalogItem; catalogDragMoved=false;
+  it.classList.add("dragging");
+  e.dataTransfer.effectAllowed="move";
+  try{ e.dataTransfer.setData("text/plain",catalogDrag); }catch(_){}
+});
+$("#projectList").addEventListener("dragover",e=>{
+  const it=e.target.closest("[data-catalog-item]"); if(!it||!catalogDrag) return;
+  if(it.dataset.catalogItem===catalogDrag||it.dataset.catalogItem.split("|")[0]!==catalogDrag.split("|")[0]) return;
+  const dragged=$("#projectList .catalog-item.dragging"); if(!dragged) return;
+  e.preventDefault(); e.dataTransfer.dropEffect="move";
+  $("#projectList").querySelectorAll(".catalog-item.dragover").forEach(x=>x.classList.remove("dragover"));
+  it.classList.add("dragover");
+  const r=it.getBoundingClientRect();
+  it.parentElement.insertBefore(dragged, e.clientX<r.left+r.width/2 ? it : it.nextSibling);
+  catalogDragMoved=true;
+});
+$("#projectList").addEventListener("drop",e=>{ if(catalogDrag) e.preventDefault(); });
+$("#projectList").addEventListener("dragend",()=>{
+  if(catalogDrag&&catalogDragMoved){
+    const pid=catalogDrag.split("|")[0],pr=state.projects[pid];
+    const box=$("#projectList .catalog-list[data-project='"+pid+"']");
+    if(pr&&box){
+      const order=Array.from(box.querySelectorAll("[data-catalog-item]")).map(x=>x.dataset.catalogItem.split("|")[1]);
+      const map={}; (pr.products||[]).forEach(p=>map[p.id]=p);
+      const sorted=order.map(id=>map[id]).filter(Boolean);
+      const changed=sorted.length===(pr.products||[]).length && sorted.some((p,i)=>p!==pr.products[i]);
+      if(changed){ pr.products=sorted; save(); toast("产品顺序已保存"); }
+    }
+  }
+  catalogDragEndAt=Date.now(); catalogDrag=null; catalogDragMoved=false;
+  $("#projectList").querySelectorAll(".catalog-item.dragging,.catalog-item.dragover").forEach(x=>x.classList.remove("dragging","dragover"));
+  render();
+});
 $("#projectList").addEventListener("click",e=>{
   const mh=e.target.closest("[data-mat-filter-head]");
   if(mh){ e.stopPropagation(); const [pdId,field]=mh.dataset.matFilterHead.split("|"); openMatFilter(pdId,field,mh); return; }
   const gp=e.target.closest("[data-goto-product]");
-  if(gp){ const [pid,pdid]=gp.dataset.gotoProduct.split("|"); focusProductId=pdid; render(); return; }
+  if(gp){ if(Date.now()-catalogDragEndAt<250) return; const [pid,pdid]=gp.dataset.gotoProduct.split("|"); focusProductId=pdid; render(); return; }
   const pa=e.target.closest("[data-picker-anchor]");
   if(pa&&!e.target.closest("button")){ openPersonPicker(pa,pa.dataset.pickerAnchor); return; }
   const b=e.target.closest("button"); if(!b) return;
-  if(b.dataset.editProject){ const pr=state.projects[b.dataset.editProject]; openFormModal({title:"编辑项目",fields:projectFormFields(),values:pr,onSubmit:v=>{ if(!v.name.trim())return false; pr.name=v.name.trim(); pr.note=v.note; pr.status=v.status; pr.progress=Math.max(0,Math.min(100,Number(v.progress)||0)); pr.planDate=v.planDate; pr.dueDate=v.dueDate; save(); render(); toast("已保存"); }}); }
+  if(b.dataset.editProject){ const pr=state.projects[b.dataset.editProject]; openFormModal({title:"编辑项目",fields:projectFormFields(),values:pr,onSubmit:v=>{ if(!v.name.trim())return false; if(Object.values(state.projects).some(p=>p.id!==pr.id&&p.name===v.name.trim())){ toast("当前套账下已存在同名项目，请换个名称",true); return false; } pr.name=v.name.trim(); pr.note=v.note; pr.status=v.status; pr.progress=Math.max(0,Math.min(100,Number(v.progress)||0)); pr.planDate=v.planDate; pr.dueDate=v.dueDate; save(); render(); toast("已保存"); }}); }
   else if(b.dataset.delProject){ const pr=state.projects[b.dataset.delProject]; openChoice("删除项目",'确定删除项目「'+pr.name+"」及其全部产品？",[{label:"取消"},{label:"确认删除",cls:"btn-danger",onClick:()=>{ delete state.projects[pr.id]; save(); render(); toast("已删除项目"); }}]); }
   else if(b.dataset.addProduct){ addProduct(b.dataset.addProduct); }
   else if(b.dataset.editProduct){ const [pid,pdid]=b.dataset.editProduct.split("|"),pd=state.projects[pid].products.find(x=>x.id===pdid); openProductForm(pid,pd); }
@@ -2958,6 +3115,7 @@ function openProductForm(pid,pd){
   openFormModal({title:isEdit?"编辑产品":"添加产品",fields:[["name","产品名称","text"],["owner","负责人","select:"],["note","备注","textarea"]],values:pd||{},onSubmit:v=>{
     if(!v.name.trim()){ toast("产品名称不能为空",true); return false; }
     const pr=state.projects[pid]; if(!pr) return false;
+    if((pr.products||[]).some(p=>(!isEdit||p.id!==pd.id)&&p.name===v.name.trim())){ toast("该项目下已存在同名产品，请换个名称",true); return false; }
     const owner=v.owner&&state.people[v.owner]?v.owner:"";
     if(isEdit){ pd.name=v.name.trim(); pd.owner=owner; pd.note=v.note; }
     else pr.products.push({id:newId("pd"),name:v.name.trim(),note:v.note,owner:owner,roles:{manager:[],purchasing:[],hardware:[],software:[]},materials:[]});
